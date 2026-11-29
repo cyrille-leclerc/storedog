@@ -153,7 +153,8 @@ spec:
         # The node name, for the `k8s_attributes` processor of the DDOT Collector, which only watches the pods of
         # its node (filter.node_from_env_var).
         # Workaround: the Datadog Operator only gives the otel-agent container the node IP. Remove this env var
-        # once the Operator adds the node name (https://github.com/DataDog/datadog-operator/issues/3863).
+        # once the Operator adds the node name (https://github.com/DataDog/datadog-operator/issues/3863, fixed by
+        # https://github.com/DataDog/datadog-operator/pull/3864).
         otel-agent:
           env:
             - name: K8S_NODE_NAME
