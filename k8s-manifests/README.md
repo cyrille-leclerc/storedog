@@ -285,8 +285,9 @@ the Datadog Agent of their node (`spec.features.otelCollector` in `datadog/datad
   [OpenTelemetry Kubernetes conventions](https://opentelemetry.io/docs/specs/semconv/non-normative/k8s-attributes/).
   The deployments read them into `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES` with the downward API, and the
   `k8s_attributes` processor of the DDOT Collector reads them too. The `tags.datadoghq.com/*` labels repeat the same
-  values for the telemetry that the Datadog Agent collects about the containers. The service names and environment
-  are unchanged.
+  values for the telemetry that the Datadog Agent collects about the containers. `DD_SERVICE`, `DD_VERSION`, and
+  `DD_ENV` stay in the deployments, to avoid any regression: they read the labels with the downward API, and their
+  comment says that they can be removed. The service names and environment are unchanged.
 - **Log source:** the `resource.opentelemetry.io/datadog.log.source` annotation repeats the `source` of the
   `ad.datadoghq.com/<container>.logs` annotation. Datadog maps the `datadog.log.source` resource attribute to the
   `source` tag, which selects the log integration pipeline.
@@ -310,7 +311,8 @@ the Datadog Agent of their node (`spec.features.otelCollector` in `datadog/datad
 
 To switch a service back to the default mode, remove the OpenTelemetry environment variables, the
 `admission.datadoghq.com/enabled: "false"` label, and the `resource.opentelemetry.io/*` annotations from its
-deployment, restore `DD_SERVICE`, `DD_ENV`, and `DD_VERSION`, and apply it again.
+deployment, and apply it again. `DD_SERVICE`, `DD_ENV`, and `DD_VERSION` stay, read from the `tags.datadoghq.com/*`
+labels.
 
 To check a migrated service, look at its effective configuration, then at its traces, metrics, and logs in Datadog:
 

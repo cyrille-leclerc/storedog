@@ -30,12 +30,13 @@ spec:
         # Unified Service Tagging, for the telemetry that the Datadog Agent collects about the containers, such as
         # their logs. Same values as the resource.opentelemetry.io/* annotations below, which are the source of the
         # service identity: labels and annotations can't read each other.
-        # From `DD_SERVICE: store-frontend-api` of the container env, removed.
+        # From `DD_SERVICE: store-frontend-api` of the container env, which now reads this label.
         tags.datadoghq.com/service: store-frontend-api
-        # From `DD_VERSION` of the container env, read from the `NEXT_PUBLIC_DD_VERSION_FRONTEND` key of the storedog-config ConfigMap, whose value is `${NEXT_PUBLIC_DD_VERSION_FRONTEND}`, removed.
+        # From `DD_VERSION` of the container env, which read the `NEXT_PUBLIC_DD_VERSION_FRONTEND` key of the
+        # storedog-config ConfigMap, whose value is `${NEXT_PUBLIC_DD_VERSION_FRONTEND}`, and now reads this label.
         tags.datadoghq.com/version: "${NEXT_PUBLIC_DD_VERSION_FRONTEND}"
-        # From `DD_ENV` of the container env, removed, read from the `DD_ENV` key of the storedog-config ConfigMap,
-        # whose value is `${DD_ENV}`.
+        # From `DD_ENV` of the container env, which read the `DD_ENV` key of the storedog-config ConfigMap, whose
+        # value is `${DD_ENV}`, and now reads this label.
         tags.datadoghq.com/env: "${DD_ENV}"
         # Stop the Datadog Cluster Agent's Admission Controller from injecting DD_* variables.
         admission.datadoghq.com/enabled: "false"
@@ -131,6 +132,21 @@ spec:
                 secretKeyRef:
                   name: datadog-secret
                   key: dd_client_token
+            # Unified Service Tagging of the Datadog SDK, read from the tags.datadoghq.com/* labels of the pod, which
+            # now hold these values. Kept to avoid any regression, but removable: the labels and the
+            # resource.opentelemetry.io/* annotations replace them.
+            - name: DD_SERVICE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/service']
+            - name: DD_VERSION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/version']
+            - name: DD_ENV
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/env']
             # OpenTelemetry mode of the Datadog SDK (DDOT SDK): traces, metrics, and logs go over OTLP to the DDOT
             # Collector bundled in the Datadog Agent of this node. The service identity comes from the
             # resource.opentelemetry.io/* annotations of the pod. See the "OpenTelemetry mode" section of
