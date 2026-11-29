@@ -77,6 +77,10 @@ spec:
             ## OpenTelemetry SDK configuration
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: http://datadog-agent.default.svc.cluster.local:4318
+            # Workaround: ddtrace exports OTLP traces over HTTP by default, but OTLP logs and metrics over gRPC, which
+            # fails silently on the HTTP port 4318. Remove once ddtrace defaults every signal to http/protobuf.
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: http/protobuf
             - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
               value: delta
             - name: OTEL_SEMCONV_STABILITY_OPT_IN
