@@ -169,8 +169,10 @@ spec:
               value: otlp
             - name: DD_TRACE_OTEL_ENABLED
               value: "true"
+            # The Datadog Agent tails the standard output. dd-trace for Node.js turns off log injection when
+            # DD_LOGS_OTEL_ENABLED=true, and the pino logs of next-logger aren't exported over OTLP.
             - name: DD_LOGS_OTEL_ENABLED
-              value: "true"
+              value: "false"
             - name: DD_METRICS_OTEL_ENABLED
               value: "true"
             - name: DD_TRACE_OTEL_SEMANTICS_ENABLED
