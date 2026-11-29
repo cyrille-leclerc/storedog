@@ -1,6 +1,8 @@
 # Permissions of the `k8s_attributes` processor of the DDOT Collector bundled in the Datadog Agent
-# (`spec.features.otelCollector` of `datadog-agent.yaml`). The Datadog Operator doesn't grant them to the Datadog
-# Agent's ServiceAccount, `<DatadogAgent name>-agent`.
+# (`spec.features.otelCollector` of `datadog-agent.yaml`).
+# Workaround: the Datadog Operator only grants these permissions to its OpenTelemetry Agent Gateway, and not to the
+# otel-agent container of the Datadog Agent DaemonSet, whose ServiceAccount is `<DatadogAgent name>-agent`. Remove
+# this file, and its `kubectl apply` in k8s-manifests/README.md, once the Operator grants them.
 # See https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/processor/k8sattributesprocessor#role-based-access-control
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
