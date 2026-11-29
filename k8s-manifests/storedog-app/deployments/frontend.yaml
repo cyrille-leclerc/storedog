@@ -27,19 +27,30 @@ spec:
       labels:
         app: store-frontend-api
         team: frontend
-        # Unified Service Tagging: the source of the service identity of the Datadog Agent's telemetry and of the
-        # OpenTelemetry resource attributes below.
+        # Unified Service Tagging, for the telemetry that the Datadog Agent collects about the containers, such as
+        # their logs. Same values as the resource.opentelemetry.io/* annotations below, which are the source of the
+        # service identity: labels and annotations can't read each other.
+        # From `DD_SERVICE: store-frontend-api` of the container env, removed.
         tags.datadoghq.com/service: store-frontend-api
+        # From `DD_VERSION` of the container env, read from the `NEXT_PUBLIC_DD_VERSION_FRONTEND` key of the storedog-config ConfigMap, whose value is `${NEXT_PUBLIC_DD_VERSION_FRONTEND}`, removed.
         tags.datadoghq.com/version: "${NEXT_PUBLIC_DD_VERSION_FRONTEND}"
+        # From `DD_ENV` of the container env, removed, read from the `DD_ENV` key of the storedog-config ConfigMap,
+        # whose value is `${DD_ENV}`.
         tags.datadoghq.com/env: "${DD_ENV}"
         # Stop the Datadog Cluster Agent's Admission Controller from injecting DD_* variables.
         admission.datadoghq.com/enabled: "false"
       annotations:
         ad.datadoghq.com/frontend.logs: '[{"source": "nodejs", "auto_multi_line_detection": true}]'
-        # Same values as the tags.datadoghq.com/* labels, for the k8s_attributes processor of the DDOT Collector.
+        # The service identity, following https://opentelemetry.io/docs/specs/semconv/non-normative/k8s-attributes/ :
+        # the SDK reads it with the downward API (OTEL_* variables below), and the k8s_attributes processor of the
+        # DDOT Collector adds it to the telemetry it receives from this pod.
         resource.opentelemetry.io/service.name: store-frontend-api
         resource.opentelemetry.io/service.version: "${NEXT_PUBLIC_DD_VERSION_FRONTEND}"
         resource.opentelemetry.io/deployment.environment.name: "${DD_ENV}"
+        # The OpenTelemetry equivalent of the "source" of the ad.datadoghq.com/frontend.logs annotation above: the
+        # datadog.log.source resource attribute becomes the source tag of the logs, which selects the Datadog log
+        # integration pipeline. See https://docs.datadoghq.com/logs/log_configuration/pipelines/?tab=source#integration-pipelines
+        resource.opentelemetry.io/datadog.log.source: nodejs
     spec:
       volumes:
         # The Datadog Agent's sockets: DogStatsD and the Datadog Agent-backed features can keep using them.
@@ -122,7 +133,8 @@ spec:
                   key: dd_client_token
             # OpenTelemetry mode of the Datadog SDK (DDOT SDK): traces, metrics, and logs go over OTLP to the DDOT
             # Collector bundled in the Datadog Agent of this node. The service identity comes from the
-            # tags.datadoghq.com/* labels of the pod. See the "OpenTelemetry mode" section of k8s-manifests/README.md.
+            # resource.opentelemetry.io/* annotations of the pod. See the "OpenTelemetry mode" section of
+            # k8s-manifests/README.md.
             ## OpenTelemetry SDK configuration
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: http://datadog-agent.default.svc.cluster.local:4318
@@ -134,15 +146,15 @@ spec:
             - name: OTEL_SERVICE_NAME
               valueFrom:
                 fieldRef:
-                  fieldPath: metadata.labels['tags.datadoghq.com/service']
+                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
             - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
               valueFrom:
                 fieldRef:
-                  fieldPath: metadata.labels['tags.datadoghq.com/env']
+                  fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
             - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
               valueFrom:
                 fieldRef:
-                  fieldPath: metadata.labels['tags.datadoghq.com/version']
+                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
             # Must equal this container's name: the downward API can't read it.
             - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME
               value: frontend

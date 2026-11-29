@@ -279,10 +279,17 @@ the Datadog Agent of their node (`spec.features.otelCollector` in `datadog/datad
   reaches the Datadog Agent of the same node. `DD_AGENT_HOST` points to the same Service for the features that use the
   Datadog Agent, such as Remote Configuration and the Continuous Profiler. The deployments keep the Datadog Agent's
   socket directory, `/var/run/datadog`, for DogStatsD.
-- **Service identity:** the `tags.datadoghq.com/service`, `tags.datadoghq.com/version`, and `tags.datadoghq.com/env`
-  labels of the pod template are the source of the identity. The deployments read them into `OTEL_SERVICE_NAME` and
-  `OTEL_RESOURCE_ATTRIBUTES` with the downward API, and the `resource.opentelemetry.io/*` annotations repeat them for
-  the `k8s_attributes` processor of the DDOT Collector. The service names and environment are unchanged.
+- **Service identity:** the `resource.opentelemetry.io/service.name`, `resource.opentelemetry.io/service.version`,
+  and `resource.opentelemetry.io/deployment.environment.name` annotations of the pod template are the source of the
+  identity, following the
+  [OpenTelemetry Kubernetes conventions](https://opentelemetry.io/docs/specs/semconv/non-normative/k8s-attributes/).
+  The deployments read them into `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES` with the downward API, and the
+  `k8s_attributes` processor of the DDOT Collector reads them too. The `tags.datadoghq.com/*` labels repeat the same
+  values for the telemetry that the Datadog Agent collects about the containers. The service names and environment
+  are unchanged.
+- **Log source:** the `resource.opentelemetry.io/datadog.log.source` annotation repeats the `source` of the
+  `ad.datadoghq.com/<container>.logs` annotation. Datadog maps the `datadog.log.source` resource attribute to the
+  `source` tag, which selects the log integration pipeline.
 - **Logs:** the Datadog Agent keeps tailing the container logs. `discounts` sets `DD_LOGS_OTEL_ENABLED=false`, because
   the Python SDK would also export the records of the `logging` module over OTLP, and they'd reach Datadog twice.
 - **Admission Controller:** the `admission.datadoghq.com/enabled: "false"` label stops the Datadog Cluster Agent's

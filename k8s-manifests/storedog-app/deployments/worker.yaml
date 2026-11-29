@@ -17,6 +17,9 @@ spec:
         team: backend
       annotations:
         ad.datadoghq.com/worker.logs: '[{"source": "ruby", "auto_multi_line_detection": true}]'
+        # The OpenTelemetry equivalent of the "source" of the ad.datadoghq.com/worker.logs annotation above, for the
+        # OpenTelemetry Collectors that read the resource.opentelemetry.io/* annotations.
+        resource.opentelemetry.io/datadog.log.source: ruby
     spec:
       volumes:
         - name: apmsocketpath
