@@ -221,6 +221,8 @@ kubectl create namespace storedog
 
 > [!IMPORTANT]
 > If you use a different namespace, be sure to change the namespace name in all commands.
+> Also change it in the `ENC[k8s_secret@storedog/...]` password of the PostgreSQL check in
+> `storedog-app/statefulsets/postgres.yaml`, which Database Monitoring reads.
 
 3. **Create Secrets for Datadog RUM:**
 
@@ -320,6 +322,21 @@ To check a migrated service, look at its effective configuration, then at its tr
 kubectl exec -n storedog deploy/ads -- env | grep -E '^(DD|OTEL)_'
 kubectl logs -n default daemonset/datadog-agent -c otel-agent | grep -i -E 'error|forbidden'
 ```
+
+## Database Monitoring
+
+The Datadog Agent monitors PostgreSQL with [Database Monitoring](https://docs.datadoghq.com/database_monitoring/setup_postgres/selfhosted/):
+
+- The `postgres` image already has the setup that Database Monitoring needs: `services/postgres/db/restore.sql`
+  creates the `datadog` user, its schema, its explain function, and `pg_stat_statements`, and
+  `services/postgres/postgresql.conf` loads `pg_stat_statements`.
+- The check of `storedog-app/statefulsets/postgres.yaml` sets `"dbm": true`, and reads the password of the `datadog`
+  user from the `postgres-datadog` Secret of `storedog-app/secrets/postgres-datadog.yaml`, with the
+  [secrets backend](https://docs.datadoghq.com/agent/configuration/secrets-management/) of the Datadog Agent:
+  `spec.global.secretBackend` in `datadog/datadog-agent.yaml`. The same file has the Role and the RoleBinding that let
+  the Datadog Agent read the Secret.
+- `ads`, `discounts`, `backend`, and `worker`, which query PostgreSQL, set `DD_DBM_PROPAGATION_MODE=full`, so that
+  their queries link to their traces.
 
 ## Troubleshooting
 

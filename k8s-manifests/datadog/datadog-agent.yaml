@@ -17,6 +17,11 @@ spec:
         keyName: app-key
     tags:
       - "env:${DD_ENV}"
+    # Lets the checks read their passwords from Kubernetes Secrets, with ENC[k8s_secret@<namespace>/<name>/<key>], such
+    # as the PostgreSQL check of Database Monitoring. The Role that lets the Datadog Agent read the Secret is in
+    # k8s-manifests/storedog-app/secrets/postgres-datadog.yaml.
+    secretBackend:
+      command: /readsecret_multiple_providers.sh
   features:
     logCollection: # Logs
       enabled: true
