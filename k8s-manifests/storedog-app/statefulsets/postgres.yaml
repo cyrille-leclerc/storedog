@@ -34,11 +34,14 @@ spec:
         tags.datadoghq.com/version: "15.0"
       annotations:
         ad.datadoghq.com/postgres.logs: '[{"source": "postgresql", "auto_multi_line_detection": true}]'
+        # Datadog Database Monitoring ("dbm": true). The check reads the password of the datadog user, which the
+        # postgres image creates, from the postgres-datadog Secret, with the secrets backend of the Datadog Agent
+        # (spec.global.secretBackend in datadog-agent.yaml). Change "storedog" if the app runs in another namespace.
         ad.datadoghq.com/postgres.checks: |
           {
             "postgres": {
             "init_config": {},
-            "instances": [{"host":"%%host%%", "port":5432, "username":"datadog", "password":"datadog"}]
+            "instances": [{"dbm": true, "host":"%%host%%", "port":5432, "username":"datadog", "password":"ENC[k8s_secret@storedog/postgres-datadog/password]"}]
             }
           }
     spec:

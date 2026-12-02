@@ -191,9 +191,12 @@ kubectl create secret generic datadog-secret \
 ```
 
 3. Apply the Datadog Agent definition and use `envsubst` to substitute the environment variable in the definition file.
+   Then apply the permissions of the DDOT Collector bundled in the Datadog Agent (see
+   [DDOT SDKs on Kubernetes](#ddot-sdks-on-kubernetes)).
 
 ```bash
 envsubst < k8s-manifests/datadog/datadog-agent.yaml | kubectl apply -f -
+kubectl apply -f k8s-manifests/datadog/otel-collector-rbac.yaml
 ```
 
 ### Deploy Cluster Setup and Storedog
@@ -218,6 +221,8 @@ kubectl create namespace storedog
 
 > [!IMPORTANT]
 > If you use a different namespace, be sure to change the namespace name in all commands.
+> Also change it in the `ENC[k8s_secret@storedog/...]` password of the PostgreSQL check in
+> `storedog-app/statefulsets/postgres.yaml`, which Database Monitoring reads.
 
 3. **Create Secrets for Datadog RUM:**
 
@@ -264,6 +269,74 @@ The following command sets variables and deploys Puppeteer.
 ```bash
 envsubst < k8s-manifests/fake-traffic/puppeteer.yaml | kubectl apply -f -
 ```
+
+## DDOT SDKs on Kubernetes
+
+On Kubernetes, the `ads` (Java), `discounts` (Python), and `frontend` (Node.js) services run DDOT SDKs instead of the
+Datadog SDKs: they send their traces, metrics, and logs over OTLP to the DDOT Collector bundled in
+the Datadog Agent of their node (`spec.features.otelCollector` in `datadog/datadog-agent.yaml`). The migration follows
+[Adapt an existing setup to DDOT](https://github.com/DataDog/opentelemetry-examples/blob/main/guides/kubernetes/configuration/opentelemetry-kube-stack/ddot/ADAPT-EXISTING-CONFIG.md):
+
+- **Destination:** `OTEL_EXPORTER_OTLP_ENDPOINT` in the deployments points to the local `datadog-agent` Service, which
+  reaches the Datadog Agent of the same node. `DD_AGENT_HOST` points to the same Service for the features that use the
+  Datadog Agent, such as Remote Configuration and the Continuous Profiler. The deployments keep the Datadog Agent's
+  socket directory, `/var/run/datadog`, for DogStatsD.
+- **Service identity:** the `resource.opentelemetry.io/service.name`, `resource.opentelemetry.io/service.version`,
+  and `resource.opentelemetry.io/deployment.environment.name` annotations of the pod template are the source of the
+  identity, following the
+  [OpenTelemetry Kubernetes conventions](https://opentelemetry.io/docs/specs/semconv/non-normative/k8s-attributes/).
+  The deployments read them into `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES` with the downward API, and the
+  `k8s_attributes` processor of the DDOT Collector reads them too. The `tags.datadoghq.com/*` labels repeat the same
+  values for the telemetry that the Datadog Agent collects about the containers. `DD_SERVICE`, `DD_VERSION`, and
+  `DD_ENV` stay in the deployments, to avoid any regression: they read the labels with the downward API, and their
+  comment says that they can be removed. The service names and environment are unchanged.
+- **Log source:** the `resource.opentelemetry.io/datadog.log.source` annotation repeats the `source` of the
+  `ad.datadoghq.com/<container>.logs` annotation. Datadog maps the `datadog.log.source` resource attribute to the
+  `source` tag, which selects the log integration pipeline.
+- **Logs:** the Datadog Agent keeps tailing the container logs. `discounts` sets `DD_LOGS_OTEL_ENABLED=false`, because
+  the Python SDK would also export the records of the `logging` module over OTLP, and they'd reach Datadog twice.
+- **Admission Controller:** the `admission.datadoghq.com/enabled: "false"` label stops the Datadog Cluster Agent's
+  Admission Controller from injecting `DD_*` variables into these pods.
+- **SDK versions:** the DDOT SDKs need `dd-java-agent` 1.68.0 or later, pinned in `services/ads/java/Dockerfile`,
+  and `ddtrace` 4.17.0 or later, with the `opentelemetry-sdk` and `opentelemetry-exporter-otlp` packages, in
+  `services/discounts/requirements.txt`. `dd-trace` 6.23.0 of the frontend already supports it. Deploy images built
+  from this branch: images built before it don't support every setting.
+- **Unchanged services:** `backend` and `worker` (Ruby) and `service-proxy` (nginx) stay on the Datadog SDK: Ruby
+  and the nginx module have no DDOT SDK. Their traces stay connected with the other services
+  through the W3C Trace Context headers, which the recent versions of the Datadog SDKs and of the nginx module send
+  and read by default.
+- **Trace sampling:** without sampling settings, the DDOT SDKs keep all the traces, and the Datadog Agent's
+  sampling rates no longer apply. Compare `datadog.estimated_usage.apm.ingested_spans` before and after the switch, and
+  set `DD_TRACE_SAMPLE_RATE` or `DD_TRACE_SAMPLING_RULES` if needed.
+- **Docker Compose:** the Compose files keep the Datadog SDKs, because the Compose Datadog Agent
+  doesn't run the DDOT Collector. Keep this difference when you sync the Compose files and the manifests.
+
+To move a service back to the Datadog SDK, remove the OpenTelemetry environment variables, the
+`admission.datadoghq.com/enabled: "false"` label, and the `resource.opentelemetry.io/*` annotations from its
+deployment, and apply it again. `DD_SERVICE`, `DD_ENV`, and `DD_VERSION` stay, read from the `tags.datadoghq.com/*`
+labels.
+
+To check a migrated service, look at its effective configuration, then at its traces, metrics, and logs in Datadog:
+
+```bash
+kubectl exec -n storedog deploy/ads -- env | grep -E '^(DD|OTEL)_'
+kubectl logs -n default daemonset/datadog-agent -c otel-agent | grep -i -E 'error|forbidden'
+```
+
+## Database Monitoring
+
+The Datadog Agent monitors PostgreSQL with [Database Monitoring](https://docs.datadoghq.com/database_monitoring/setup_postgres/selfhosted/):
+
+- The `postgres` image already has the setup that Database Monitoring needs: `services/postgres/db/restore.sql`
+  creates the `datadog` user, its schema, its explain function, and `pg_stat_statements`, and
+  `services/postgres/postgresql.conf` loads `pg_stat_statements`.
+- The check of `storedog-app/statefulsets/postgres.yaml` sets `"dbm": true`, and reads the password of the `datadog`
+  user from the `postgres-datadog` Secret of `storedog-app/secrets/postgres-datadog.yaml`, with the
+  [secrets backend](https://docs.datadoghq.com/agent/configuration/secrets-management/) of the Datadog Agent:
+  `spec.global.secretBackend` in `datadog/datadog-agent.yaml`. The same file has the Role and the RoleBinding that let
+  the Datadog Agent read the Secret.
+- `ads`, `discounts`, `backend`, and `worker`, which query PostgreSQL, set `DD_DBM_PROPAGATION_MODE=full`, so that
+  their queries link to their traces.
 
 ## Troubleshooting
 

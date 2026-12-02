@@ -27,10 +27,34 @@ spec:
       labels:
         app: store-frontend-api
         team: frontend
+        # Unified Service Tagging, for the telemetry that the Datadog Agent collects about the containers, such as
+        # their logs. Same values as the resource.opentelemetry.io/* annotations below, which are the source of the
+        # service identity: labels and annotations can't read each other.
+        # From `DD_SERVICE: store-frontend-api` of the container env, which now reads this label.
+        tags.datadoghq.com/service: store-frontend-api
+        # From `DD_VERSION` of the container env, which read the `NEXT_PUBLIC_DD_VERSION_FRONTEND` key of the
+        # storedog-config ConfigMap, whose value is `${NEXT_PUBLIC_DD_VERSION_FRONTEND}`, and now reads this label.
+        tags.datadoghq.com/version: "${NEXT_PUBLIC_DD_VERSION_FRONTEND}"
+        # From `DD_ENV` of the container env, which read the `DD_ENV` key of the storedog-config ConfigMap, whose
+        # value is `${DD_ENV}`, and now reads this label.
+        tags.datadoghq.com/env: "${DD_ENV}"
+        # Stop the Datadog Cluster Agent's Admission Controller from injecting DD_* variables.
+        admission.datadoghq.com/enabled: "false"
       annotations:
         ad.datadoghq.com/frontend.logs: '[{"source": "nodejs", "auto_multi_line_detection": true}]'
+        # The service identity, following https://opentelemetry.io/docs/specs/semconv/non-normative/k8s-attributes/ :
+        # the SDK reads it with the downward API (OTEL_* variables below), and the k8s_attributes processor of the
+        # DDOT Collector adds it to the telemetry it receives from this pod.
+        resource.opentelemetry.io/service.name: store-frontend-api
+        resource.opentelemetry.io/service.version: "${NEXT_PUBLIC_DD_VERSION_FRONTEND}"
+        resource.opentelemetry.io/deployment.environment.name: "${DD_ENV}"
+        # The OpenTelemetry equivalent of the "source" of the ad.datadoghq.com/frontend.logs annotation above: the
+        # datadog.log.source resource attribute becomes the source tag of the logs, which selects the Datadog log
+        # integration pipeline. See https://docs.datadoghq.com/logs/log_configuration/pipelines/?tab=source#integration-pipelines
+        resource.opentelemetry.io/datadog.log.source: nodejs
     spec:
       volumes:
+        # The Datadog Agent's sockets: DogStatsD and the Datadog Agent-backed features can keep using them.
         - name: apmsocketpath
           hostPath:
             path: /var/run/datadog/
@@ -108,18 +132,87 @@ spec:
                 secretKeyRef:
                   name: datadog-secret
                   key: dd_client_token
-            - name: DD_ENV
-              valueFrom:
-                configMapKeyRef:
-                  name: storedog-config
-                  key: DD_ENV
+            # Unified Service Tagging of the Datadog SDK, read from the tags.datadoghq.com/* labels of the pod, which
+            # now hold these values. Kept to avoid any regression, but removable: the labels and the
+            # resource.opentelemetry.io/* annotations replace them.
             - name: DD_SERVICE
-              value: store-frontend-api
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/service']
             - name: DD_VERSION
               valueFrom:
-                configMapKeyRef:
-                  name: storedog-config
-                  key: NEXT_PUBLIC_DD_VERSION_FRONTEND
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/version']
+            - name: DD_ENV
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/env']
+            # DDOT SDK instead of the Datadog SDK: traces, metrics, and logs go over OTLP to the DDOT
+            # Collector bundled in the Datadog Agent of this node. The service identity comes from the
+            # resource.opentelemetry.io/* annotations of the pod. See the "DDOT SDKs on Kubernetes" section of
+            # k8s-manifests/README.md.
+            ## OpenTelemetry SDK configuration
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://datadog-agent.default.svc.cluster.local:4318
+            - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
+              value: delta
+            - name: OTEL_SEMCONV_STABILITY_OPT_IN
+              value: http,database,rpc,messaging
+            ## Resource attributes, following https://opentelemetry.io/docs/specs/semconv/non-normative/k8s-attributes/
+            - name: OTEL_SERVICE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
+            - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
+            - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
+            # Must equal this container's name: the downward API can't read it.
+            - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME
+              value: frontend
+            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.uid
+            - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION)
+            ## DDOT SDK configuration
+            - name: OTEL_TRACES_EXPORTER
+              value: otlp
+            - name: DD_TRACE_OTEL_ENABLED
+              value: "true"
+            # The Datadog Agent tails the standard output. dd-trace for Node.js turns off log injection when
+            # DD_LOGS_OTEL_ENABLED=true, and the pino logs of next-logger aren't exported over OTLP.
+            - name: DD_LOGS_OTEL_ENABLED
+              value: "false"
+            - name: DD_METRICS_OTEL_ENABLED
+              value: "true"
+            - name: DD_TRACE_OTEL_SEMANTICS_ENABLED
+              value: "true"
+            # Datadog Agent-backed features: Remote Configuration, Continuous Profiler...
+            - name: DD_AGENT_HOST
+              value: datadog-agent.default.svc.cluster.local
+            # Let the DDOT Collector's datadog/connector compute the APM trace metrics.
+            - name: OTEL_TRACES_SPAN_METRICS_ENABLED
+              value: "false"
+            - name: DD_LOGS_INJECTION
+              value: "true"
             - name: DD_RUNTIME_METRICS_ENABLED
               value: "true"
             - name: DD_PROFILING_ENABLED

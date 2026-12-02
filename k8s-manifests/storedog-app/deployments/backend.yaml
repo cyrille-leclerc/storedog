@@ -29,6 +29,9 @@ spec:
         team: backend
       annotations:
         ad.datadoghq.com/backend.logs: '[{"source": "ruby", "auto_multi_line_detection": true}]'
+        # The OpenTelemetry equivalent of the "source" of the ad.datadoghq.com/backend.logs annotation above, for the
+        # OpenTelemetry Collectors that read the resource.opentelemetry.io/* annotations.
+        resource.opentelemetry.io/datadog.log.source: ruby
     spec:
       volumes:
         - name: apmsocketpath
@@ -101,6 +104,10 @@ spec:
               value: "true"
             - name: DD_PROFILING_TIMELINE_ENABLED
               value: "true"
+            # Database Monitoring: the queries to PostgreSQL carry the service and the trace context, which link them to
+            # their traces. Other values: service, which only carries the service, and disabled.
+            - name: DD_DBM_PROPAGATION_MODE
+              value: full
           resources:
             requests:
               memory: "512Mi"

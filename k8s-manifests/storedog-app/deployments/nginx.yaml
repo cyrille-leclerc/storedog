@@ -37,6 +37,9 @@ spec:
         tags.datadoghq.com/version: ${DD_VERSION_NGINX}
       annotations:
         ad.datadoghq.com/service-proxy.logs: '[{"source": "nginx"}]'
+        # The OpenTelemetry equivalent of the "source" of the ad.datadoghq.com/service-proxy.logs annotation above, for the
+        # OpenTelemetry Collectors that read the resource.opentelemetry.io/* annotations.
+        resource.opentelemetry.io/datadog.log.source: nginx
         ad.datadoghq.com/service-proxy.checks: |
           {
             "nginx": {
