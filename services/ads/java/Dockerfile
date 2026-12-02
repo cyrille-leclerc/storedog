@@ -30,7 +30,7 @@ ENV APP_HOME=/usr/app/ \
 WORKDIR $APP_HOME
 COPY --from=temp_build_image $APP_HOME/build/libs/*.jar store-ads.jar
 
-# Pinned dd-java-agent: 1.68.0 or later supports the OpenTelemetry mode (DDOT SDK) settings of the Kubernetes manifests.
+# Pinned dd-java-agent: 1.68.0 or later supports the DDOT SDK settings of the Kubernetes manifests.
 ARG DD_JAVA_AGENT_VERSION=1.69.1
 RUN wget -O dd-java-agent.jar "https://repo1.maven.org/maven2/com/datadoghq/dd-java-agent/${DD_JAVA_AGENT_VERSION}/dd-java-agent-${DD_JAVA_AGENT_VERSION}.jar"
 

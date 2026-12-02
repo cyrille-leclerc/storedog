@@ -29,7 +29,7 @@ spec:
     clusterChecks: # Required for integrations
       enabled: true
     # DDOT Collector bundled in the Datadog Agent: receives the OTLP traces, metrics, and logs of the workloads that
-    # run the Datadog SDKs in their OpenTelemetry mode (DDOT SDKs), on ports 4317 and 4318 of the local `datadog-agent`
+    # run DDOT SDKs instead of the Datadog SDKs, on ports 4317 and 4318 of the local `datadog-agent`
     # Service. The Datadog Agent keeps collecting the container logs, the Kubernetes metrics, and the integrations.
     # See https://docs.datadoghq.com/opentelemetry/setup/ddot_collector/install/kubernetes_daemonset/ .
     # `configData` replaces the Datadog Operator's default configuration: it's that default, plus the `k8s_attributes`

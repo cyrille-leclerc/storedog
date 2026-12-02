@@ -147,9 +147,9 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.labels['tags.datadoghq.com/env']
-            # OpenTelemetry mode of the Datadog SDK (DDOT SDK): traces, metrics, and logs go over OTLP to the DDOT
+            # DDOT SDK instead of the Datadog SDK: traces, metrics, and logs go over OTLP to the DDOT
             # Collector bundled in the Datadog Agent of this node. The service identity comes from the
-            # resource.opentelemetry.io/* annotations of the pod. See the "OpenTelemetry mode" section of
+            # resource.opentelemetry.io/* annotations of the pod. See the "DDOT SDKs on Kubernetes" section of
             # k8s-manifests/README.md.
             ## OpenTelemetry SDK configuration
             - name: OTEL_EXPORTER_OTLP_ENDPOINT

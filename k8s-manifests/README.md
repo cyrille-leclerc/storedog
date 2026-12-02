@@ -192,7 +192,7 @@ kubectl create secret generic datadog-secret \
 
 3. Apply the Datadog Agent definition and use `envsubst` to substitute the environment variable in the definition file.
    Then apply the permissions of the DDOT Collector bundled in the Datadog Agent (see
-   [OpenTelemetry mode of the Datadog SDKs](#opentelemetry-mode-of-the-datadog-sdks)).
+   [DDOT SDKs on Kubernetes](#ddot-sdks-on-kubernetes)).
 
 ```bash
 envsubst < k8s-manifests/datadog/datadog-agent.yaml | kubectl apply -f -
@@ -270,10 +270,10 @@ The following command sets variables and deploys Puppeteer.
 envsubst < k8s-manifests/fake-traffic/puppeteer.yaml | kubectl apply -f -
 ```
 
-## OpenTelemetry mode of the Datadog SDKs
+## DDOT SDKs on Kubernetes
 
-On Kubernetes, the `ads` (Java), `discounts` (Python), and `frontend` (Node.js) services run their Datadog SDK in its
-OpenTelemetry mode, the DDOT SDKs: they send their traces, metrics, and logs over OTLP to the DDOT Collector bundled in
+On Kubernetes, the `ads` (Java), `discounts` (Python), and `frontend` (Node.js) services run DDOT SDKs instead of the
+Datadog SDKs: they send their traces, metrics, and logs over OTLP to the DDOT Collector bundled in
 the Datadog Agent of their node (`spec.features.otelCollector` in `datadog/datadog-agent.yaml`). The migration follows
 [Adapt an existing setup to DDOT](https://github.com/DataDog/opentelemetry-examples/blob/main/guides/kubernetes/configuration/opentelemetry-kube-stack/ddot/ADAPT-EXISTING-CONFIG.md):
 
@@ -297,21 +297,21 @@ the Datadog Agent of their node (`spec.features.otelCollector` in `datadog/datad
   the Python SDK would also export the records of the `logging` module over OTLP, and they'd reach Datadog twice.
 - **Admission Controller:** the `admission.datadoghq.com/enabled: "false"` label stops the Datadog Cluster Agent's
   Admission Controller from injecting `DD_*` variables into these pods.
-- **SDK versions:** the OpenTelemetry mode needs `dd-java-agent` 1.68.0 or later, pinned in `services/ads/java/Dockerfile`,
+- **SDK versions:** the DDOT SDKs need `dd-java-agent` 1.68.0 or later, pinned in `services/ads/java/Dockerfile`,
   and `ddtrace` 4.17.0 or later, with the `opentelemetry-sdk` and `opentelemetry-exporter-otlp` packages, in
   `services/discounts/requirements.txt`. `dd-trace` 6.23.0 of the frontend already supports it. Deploy images built
   from this branch: images built before it don't support every setting.
-- **Unchanged services:** `backend` and `worker` (Ruby) and `service-proxy` (nginx) keep the Datadog SDK in its default
-  mode: Ruby and the nginx module have no OpenTelemetry mode. Their traces stay connected with the other services
+- **Unchanged services:** `backend` and `worker` (Ruby) and `service-proxy` (nginx) stay on the Datadog SDK: Ruby
+  and the nginx module have no DDOT SDK. Their traces stay connected with the other services
   through the W3C Trace Context headers, which the recent versions of the Datadog SDKs and of the nginx module send
   and read by default.
-- **Trace sampling:** without sampling settings, the SDKs keep all the traces in OTLP mode, and the Datadog Agent's
+- **Trace sampling:** without sampling settings, the DDOT SDKs keep all the traces, and the Datadog Agent's
   sampling rates no longer apply. Compare `datadog.estimated_usage.apm.ingested_spans` before and after the switch, and
   set `DD_TRACE_SAMPLE_RATE` or `DD_TRACE_SAMPLING_RULES` if needed.
-- **Docker Compose:** the Compose files keep the Datadog SDKs in their default mode, because the Compose Datadog Agent
+- **Docker Compose:** the Compose files keep the Datadog SDKs, because the Compose Datadog Agent
   doesn't run the DDOT Collector. Keep this difference when you sync the Compose files and the manifests.
 
-To switch a service back to the default mode, remove the OpenTelemetry environment variables, the
+To move a service back to the Datadog SDK, remove the OpenTelemetry environment variables, the
 `admission.datadoghq.com/enabled: "false"` label, and the `resource.opentelemetry.io/*` annotations from its
 deployment, and apply it again. `DD_SERVICE`, `DD_ENV`, and `DD_VERSION` stay, read from the `tags.datadoghq.com/*`
 labels.
