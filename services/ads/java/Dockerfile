@@ -30,6 +30,9 @@ ENV APP_HOME=/usr/app/ \
 WORKDIR $APP_HOME
 COPY --from=temp_build_image $APP_HOME/build/libs/*.jar store-ads.jar
 
-RUN wget -O dd-java-agent.jar 'https://dtdg.co/latest-java-tracer'
+# The DDOT SDK Java agent: the Datadog dd-trace-java agent, configured as a DDOT SDK in the Kubernetes manifest.
+# Pinned (S-09): 1.68.0 or later supports all the DDOT SDK settings.
+ARG DD_JAVA_AGENT_VERSION=1.69.1
+RUN wget -O dd-java-agent.jar "https://repo1.maven.org/maven2/com/datadoghq/dd-java-agent/${DD_JAVA_AGENT_VERSION}/dd-java-agent-${DD_JAVA_AGENT_VERSION}.jar"
 
 ENTRYPOINT ["java", "-javaagent:/usr/app/dd-java-agent.jar", "-jar", "store-ads.jar"]

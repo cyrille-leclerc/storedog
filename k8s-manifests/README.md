@@ -12,6 +12,7 @@ k8s-manifests/
 │   ├── provisioner/
 │   └── storage/
 ├── datadog/
+├── opentelemetry/
 └── storedog-app/
     ├── configmaps/
     ├── secrets/
@@ -21,6 +22,7 @@ k8s-manifests/
 
 - **`cluster-setup/`**: Manifests for cluster-wide components (storage and provisioner).
 - **`datadog/`**: Datadog agent manifest for observability.
+- **`opentelemetry/`**: Helm values of the DDOT Collector, the OpenTelemetry Collector that receives the OTLP telemetry of the DDOT SDKs of `ads`, `discounts`, and `frontend`.
 - **`storedog-app/`**: All manifests for the Storedog application, organized by resource type (configmaps, secrets, deployments, statefulsets).
 
 ## Cluster Prerequisites
@@ -195,6 +197,10 @@ kubectl create secret generic datadog-secret \
 ```bash
 envsubst < k8s-manifests/datadog/datadog-agent.yaml | kubectl apply -f -
 ```
+
+### Deploy the DDOT Collector
+
+The `ads`, `discounts`, and `frontend` services run DDOT SDKs, which export over OTLP to the DDOT Collector. Install it before Storedog, following [`opentelemetry/README.md`](./opentelemetry/README.md).
 
 ### Deploy Cluster Setup and Storedog
 

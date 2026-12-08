@@ -1,0 +1,36 @@
+# Storedog overlay for values.yaml, the reference values of the OpenTelemetry Kube Stack Helm chart.
+# Install (see README.md in this folder):
+#   helm upgrade --install opentelemetry-kube-stack open-telemetry/opentelemetry-kube-stack --version 0.27.3 \
+#     --namespace opentelemetry-operator-system --values values.yaml --values values-storedog.yaml
+
+# Same Kubernetes cluster name as spec.global.clusterName of the DatadogAgent (A-06, C-10), on the telemetry and on
+# the collectors' own telemetry.
+resourceAttributes:
+  k8s.cluster.name: storedog-k8s
+
+# The DDOT SDKs are in the container images, and their configuration is in the manifests (S-08): no workload uses
+# the injection of the OpenTelemetry Operator, so the chart doesn't create the Instrumentation resource.
+instrumentation:
+  enabled: false
+
+# "Level 1 for APM only" (C-14): during the migration, the Datadog Agent stays the source of the pod logs and of the
+# Kubernetes and host metrics. The daemon collector only receives the OTLP telemetry of the DDOT SDKs. To move the
+# logs or the infrastructure metrics later, turn these values back on and apply A-01 together.
+kubeStateMetrics:
+  enabled: false
+collectors:
+  cluster:
+    enabled: false
+  daemon:
+    presets:
+      logsCollection:
+        enabled: false
+        # Workaround: with chart 0.27.3, storeCheckpoints: true (values.yaml) still adds the varlibotelcol volume
+        # mount when logsCollection is disabled, but not its volume, and the OpenTelemetry Operator rejects the
+        # OpenTelemetryCollector with "spec.volumes in body must be of type array". Remove this line when you turn
+        # logsCollection back on.
+        storeCheckpoints: false
+      kubeletMetrics:
+        enabled: false
+      hostMetrics:
+        enabled: false
