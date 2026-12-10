@@ -1,0 +1,663 @@
+apiVersion: v1
+items:
+- apiVersion: apps/v1
+  kind: DaemonSet
+  metadata:
+    annotations:
+      deprecated.daemonset.template.generation: "1"
+      meta.helm.sh/release-name: opentelemetry-kube-stack
+      meta.helm.sh/release-namespace: opentelemetry-operator-system
+    creationTimestamp: "2026-12-10T20:05:17Z"
+    generation: 1
+    labels:
+      app.kubernetes.io/component: opentelemetry-collector
+      app.kubernetes.io/instance: opentelemetry-operator-system.opentelemetry-kube-stack-daemon
+      app.kubernetes.io/managed-by: opentelemetry-operator
+      app.kubernetes.io/name: opentelemetry-kube-stack-daemon-collector
+      app.kubernetes.io/part-of: opentelemetry
+      app.kubernetes.io/version: latest
+      helm.sh/chart: opentelemetry-kube-stack-0.29.0
+      release: opentelemetry-kube-stack
+    name: opentelemetry-kube-stack-daemon-collector
+    namespace: opentelemetry-operator-system
+    ownerReferences:
+    - apiVersion: opentelemetry.io/v1beta1
+      blockOwnerDeletion: true
+      controller: true
+      kind: OpenTelemetryCollector
+      name: opentelemetry-kube-stack-daemon
+      uid: 044f543c-daa9-44fd-9318-4913a97b03fc
+    resourceVersion: "30938"
+    uid: 80393e84-9e09-4ee8-9fa7-b4267947c729
+  spec:
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app.kubernetes.io/component: opentelemetry-collector
+        app.kubernetes.io/instance: opentelemetry-operator-system.opentelemetry-kube-stack-daemon
+        app.kubernetes.io/managed-by: opentelemetry-operator
+        app.kubernetes.io/part-of: opentelemetry
+    template:
+      metadata:
+        annotations:
+          meta.helm.sh/release-name: opentelemetry-kube-stack
+          meta.helm.sh/release-namespace: opentelemetry-operator-system
+          opentelemetry-operator-config/sha256: 28f1bdc9b841b84dd396362727a05431c910537ba5c7a310809405927fc8c22f
+          operator.opentelemetry.io/prometheus-annotations-added: "true"
+          prometheus.io/path: /metrics
+          prometheus.io/port: "8888"
+          prometheus.io/scrape: "true"
+        labels:
+          app.kubernetes.io/component: opentelemetry-collector
+          app.kubernetes.io/instance: opentelemetry-operator-system.opentelemetry-kube-stack-daemon
+          app.kubernetes.io/managed-by: opentelemetry-operator
+          app.kubernetes.io/name: opentelemetry-kube-stack-daemon-collector
+          app.kubernetes.io/part-of: opentelemetry
+          app.kubernetes.io/version: latest
+          helm.sh/chart: opentelemetry-kube-stack-0.29.0
+          release: opentelemetry-kube-stack
+      spec:
+        containers:
+        - args:
+          - --config=/conf/collector.yaml
+          env:
+          - name: K8S_NODE_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: spec.nodeName
+          - name: OTEL_K8S_NODE_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: spec.nodeName
+          - name: OTEL_K8S_NODE_IP
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: status.hostIP
+          - name: OTEL_K8S_NAMESPACE
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.namespace
+          - name: OTEL_K8S_POD_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.name
+          - name: OTEL_K8S_POD_IP
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: status.podIP
+          - name: OTEL_RESOURCE_ATTRIBUTES
+            value: k8s.pod.name=$(OTEL_K8S_POD_NAME),k8s.namespace.name=$(OTEL_K8S_NAMESPACE),k8s.node.name=$(OTEL_K8S_NODE_NAME),host.name=$(OTEL_K8S_NODE_NAME),k8s.node.ip=$(OTEL_K8S_NODE_IP),k8s.pod.ip=$(OTEL_K8S_POD_IP),deployment.environment.name=storedog-k8s,k8s.cluster.name=storedog-k8s
+          - name: DD_OTELCOLLECTOR_CONVERTER_FEATURES
+            value: infraattributes,pprof,zpages
+          - name: DD_API_KEY
+            valueFrom:
+              secretKeyRef:
+                key: api-key
+                name: datadog-secret
+          - name: DD_SITE
+            valueFrom:
+              secretKeyRef:
+                key: dd-site
+                name: datadog-secret
+                optional: true
+          - name: POD_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.name
+          - name: GOMEMLIMIT
+            valueFrom:
+              resourceFieldRef:
+                containerName: otc-container
+                divisor: "0"
+                resource: limits.memory
+          - name: GOMAXPROCS
+            valueFrom:
+              resourceFieldRef:
+                containerName: otc-container
+                divisor: "0"
+                resource: limits.cpu
+          image: datadog/ddot-collector:7.86.0
+          imagePullPolicy: IfNotPresent
+          livenessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /
+              port: 13133
+              scheme: HTTP
+            periodSeconds: 10
+            successThreshold: 1
+            timeoutSeconds: 1
+          name: otc-container
+          ports:
+          - containerPort: 13133
+            name: health-check
+            protocol: TCP
+          - containerPort: 8888
+            name: metrics
+            protocol: TCP
+          - containerPort: 4317
+            name: otlp-grpc
+            protocol: TCP
+          - containerPort: 4318
+            name: otlp-http
+            protocol: TCP
+          readinessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /
+              port: 13133
+              scheme: HTTP
+            periodSeconds: 10
+            successThreshold: 1
+            timeoutSeconds: 1
+          resources:
+            limits:
+              cpu: 500m
+              memory: 1Gi
+            requests:
+              cpu: 200m
+              memory: 500Mi
+          securityContext: {}
+          startupProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /
+              port: 13133
+              scheme: HTTP
+            periodSeconds: 10
+            successThreshold: 1
+            timeoutSeconds: 1
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+          - mountPath: /conf
+            name: otc-internal
+        dnsConfig: {}
+        dnsPolicy: ClusterFirst
+        enableServiceLinks: true
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        serviceAccount: opentelemetry-kube-stack-daemon-collector
+        serviceAccountName: opentelemetry-kube-stack-daemon-collector
+        shareProcessNamespace: false
+        terminationGracePeriodSeconds: 30
+        volumes:
+        - configMap:
+            defaultMode: 420
+            items:
+            - key: collector.yaml
+              path: collector.yaml
+            name: opentelemetry-kube-stack-daemon-collector-28f1bdc9
+          name: otc-internal
+    updateStrategy:
+      rollingUpdate:
+        maxSurge: 0
+        maxUnavailable: 1
+      type: RollingUpdate
+  status:
+    currentNumberScheduled: 1
+    desiredNumberScheduled: 1
+    numberAvailable: 1
+    numberMisscheduled: 0
+    numberReady: 1
+    observedGeneration: 1
+    updatedNumberScheduled: 1
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    annotations:
+      deployment.kubernetes.io/revision: "1"
+      meta.helm.sh/release-name: opentelemetry-kube-stack
+      meta.helm.sh/release-namespace: opentelemetry-operator-system
+    creationTimestamp: "2026-12-10T20:05:13Z"
+    generation: 1
+    labels:
+      app.kubernetes.io/component: controller-manager
+      app.kubernetes.io/instance: opentelemetry-kube-stack
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/name: opentelemetry-operator
+      app.kubernetes.io/part-of: opentelemetry-operator
+      app.kubernetes.io/version: 0.162.0
+      helm.sh/chart: opentelemetry-operator-0.128.0
+    name: opentelemetry-kube-stack-opentelemetry-operator
+    namespace: opentelemetry-operator-system
+    resourceVersion: "30932"
+    uid: 4d3120cf-7845-414a-803c-10cfb37a7041
+  spec:
+    progressDeadlineSeconds: 600
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app.kubernetes.io/component: controller-manager
+        app.kubernetes.io/name: opentelemetry-operator
+    strategy:
+      rollingUpdate:
+        maxSurge: 25%
+        maxUnavailable: 25%
+      type: RollingUpdate
+    template:
+      metadata:
+        annotations:
+          kubectl.kubernetes.io/default-container: manager
+        labels:
+          app.kubernetes.io/component: controller-manager
+          app.kubernetes.io/instance: opentelemetry-kube-stack
+          app.kubernetes.io/managed-by: Helm
+          app.kubernetes.io/name: opentelemetry-operator
+          app.kubernetes.io/part-of: opentelemetry-operator
+          app.kubernetes.io/version: 0.162.0
+          helm.sh/chart: opentelemetry-operator-0.128.0
+      spec:
+        automountServiceAccountToken: true
+        containers:
+        - args:
+          - --metrics-addr=0.0.0.0:8443
+          - --metrics-secure=true
+          - --enable-leader-election
+          - --health-probe-addr=:8081
+          - --webhook-port=9443
+          - --collector-image=datadog/ddot-collector:7.86.0
+          - --target-allocator-image=ghcr.io/open-telemetry/opentelemetry-operator/target-allocator:0.162.0
+          command:
+          - /manager
+          env:
+          - name: NAMESPACE
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.namespace
+          - name: SERVICE_ACCOUNT_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: spec.serviceAccountName
+          - name: ENABLE_WEBHOOKS
+            value: "true"
+          image: ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.162.0
+          imagePullPolicy: IfNotPresent
+          livenessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /healthz
+              port: 8081
+              scheme: HTTP
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            successThreshold: 1
+            timeoutSeconds: 1
+          name: manager
+          ports:
+          - containerPort: 8443
+            name: metrics
+            protocol: TCP
+          - containerPort: 9443
+            name: webhook-server
+            protocol: TCP
+          readinessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /readyz
+              port: 8081
+              scheme: HTTP
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            successThreshold: 1
+            timeoutSeconds: 1
+          resources: {}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+          - mountPath: /tmp/k8s-webhook-server/serving-certs
+            name: cert
+            readOnly: true
+        dnsPolicy: ClusterFirst
+        nodeSelector:
+          kubernetes.io/os: linux
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext:
+          fsGroup: 65532
+          runAsGroup: 65532
+          runAsNonRoot: true
+          runAsUser: 65532
+        serviceAccount: opentelemetry-operator
+        serviceAccountName: opentelemetry-operator
+        terminationGracePeriodSeconds: 10
+        volumes:
+        - name: cert
+          secret:
+            defaultMode: 420
+            secretName: opentelemetry-kube-stack-opentelemetry-operator-controller-manager-service-cert
+  status:
+    availableReplicas: 1
+    conditions:
+    - lastTransitionTime: "2026-12-10T20:05:26Z"
+      lastUpdateTime: "2026-12-10T20:05:26Z"
+      message: Deployment has minimum availability.
+      reason: MinimumReplicasAvailable
+      status: "True"
+      type: Available
+    - lastTransitionTime: "2026-12-10T20:05:13Z"
+      lastUpdateTime: "2026-12-10T20:05:26Z"
+      message: ReplicaSet "opentelemetry-kube-stack-opentelemetry-operator-6f8955cb9"
+        has successfully progressed.
+      reason: NewReplicaSetAvailable
+      status: "True"
+      type: Progressing
+    observedGeneration: 1
+    readyReplicas: 1
+    replicas: 1
+    terminatingReplicas: 0
+    updatedReplicas: 1
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      meta.helm.sh/release-name: opentelemetry-kube-stack
+      meta.helm.sh/release-namespace: opentelemetry-operator-system
+    creationTimestamp: "2026-12-10T20:05:17Z"
+    labels:
+      app.kubernetes.io/component: opentelemetry-collector
+      app.kubernetes.io/instance: opentelemetry-operator-system.opentelemetry-kube-stack-daemon
+      app.kubernetes.io/managed-by: opentelemetry-operator
+      app.kubernetes.io/name: opentelemetry-kube-stack-daemon-collector
+      app.kubernetes.io/part-of: opentelemetry
+      app.kubernetes.io/version: latest
+      helm.sh/chart: opentelemetry-kube-stack-0.29.0
+      operator.opentelemetry.io/collector-service-type: base
+      release: opentelemetry-kube-stack
+    name: opentelemetry-kube-stack-daemon-collector
+    namespace: opentelemetry-operator-system
+    ownerReferences:
+    - apiVersion: opentelemetry.io/v1beta1
+      blockOwnerDeletion: true
+      controller: true
+      kind: OpenTelemetryCollector
+      name: opentelemetry-kube-stack-daemon
+      uid: 044f543c-daa9-44fd-9318-4913a97b03fc
+    resourceVersion: "30834"
+    uid: 942fec2d-8a99-43b4-bd4c-16c104dda75d
+  spec:
+    clusterIP: 10.43.34.35
+    clusterIPs:
+    - 10.43.34.35
+    internalTrafficPolicy: Local
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - appProtocol: grpc
+      name: otlp-grpc
+      port: 4317
+      protocol: TCP
+      targetPort: 4317
+    - appProtocol: http
+      name: otlp-http
+      port: 4318
+      protocol: TCP
+      targetPort: 4318
+    selector:
+      app.kubernetes.io/component: opentelemetry-collector
+      app.kubernetes.io/instance: opentelemetry-operator-system.opentelemetry-kube-stack-daemon
+      app.kubernetes.io/managed-by: opentelemetry-operator
+      app.kubernetes.io/part-of: opentelemetry
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      meta.helm.sh/release-name: opentelemetry-kube-stack
+      meta.helm.sh/release-namespace: opentelemetry-operator-system
+    creationTimestamp: "2026-12-10T20:05:17Z"
+    labels:
+      app.kubernetes.io/component: opentelemetry-collector
+      app.kubernetes.io/instance: opentelemetry-operator-system.opentelemetry-kube-stack-daemon
+      app.kubernetes.io/managed-by: opentelemetry-operator
+      app.kubernetes.io/name: opentelemetry-kube-stack-daemon-collector-extension
+      app.kubernetes.io/part-of: opentelemetry
+      app.kubernetes.io/version: latest
+      helm.sh/chart: opentelemetry-kube-stack-0.29.0
+      operator.opentelemetry.io/collector-service-type: extension
+      release: opentelemetry-kube-stack
+    name: opentelemetry-kube-stack-daemon-collector-extension
+    namespace: opentelemetry-operator-system
+    ownerReferences:
+    - apiVersion: opentelemetry.io/v1beta1
+      blockOwnerDeletion: true
+      controller: true
+      kind: OpenTelemetryCollector
+      name: opentelemetry-kube-stack-daemon
+      uid: 044f543c-daa9-44fd-9318-4913a97b03fc
+    resourceVersion: "30848"
+    uid: 9563be3d-f559-45bb-b443-4e72e4525f9a
+  spec:
+    clusterIP: 10.43.225.191
+    clusterIPs:
+    - 10.43.225.191
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: health-check
+      port: 13133
+      protocol: TCP
+      targetPort: 13133
+    selector:
+      app.kubernetes.io/component: opentelemetry-collector
+      app.kubernetes.io/instance: opentelemetry-operator-system.opentelemetry-kube-stack-daemon
+      app.kubernetes.io/managed-by: opentelemetry-operator
+      app.kubernetes.io/part-of: opentelemetry
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      meta.helm.sh/release-name: opentelemetry-kube-stack
+      meta.helm.sh/release-namespace: opentelemetry-operator-system
+      service.beta.openshift.io/serving-cert-secret-name: opentelemetry-kube-stack-daemon-collector-headless-tls
+    creationTimestamp: "2026-12-10T20:05:17Z"
+    labels:
+      app.kubernetes.io/component: opentelemetry-collector
+      app.kubernetes.io/instance: opentelemetry-operator-system.opentelemetry-kube-stack-daemon
+      app.kubernetes.io/managed-by: opentelemetry-operator
+      app.kubernetes.io/name: opentelemetry-kube-stack-daemon-collector
+      app.kubernetes.io/part-of: opentelemetry
+      app.kubernetes.io/version: latest
+      helm.sh/chart: opentelemetry-kube-stack-0.29.0
+      operator.opentelemetry.io/collector-headless-service: Exists
+      operator.opentelemetry.io/collector-service-type: headless
+      release: opentelemetry-kube-stack
+    name: opentelemetry-kube-stack-daemon-collector-headless
+    namespace: opentelemetry-operator-system
+    ownerReferences:
+    - apiVersion: opentelemetry.io/v1beta1
+      blockOwnerDeletion: true
+      controller: true
+      kind: OpenTelemetryCollector
+      name: opentelemetry-kube-stack-daemon
+      uid: 044f543c-daa9-44fd-9318-4913a97b03fc
+    resourceVersion: "30836"
+    uid: 68b62f12-4415-4993-aac3-44b477bab6c0
+  spec:
+    clusterIP: None
+    clusterIPs:
+    - None
+    internalTrafficPolicy: Local
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - appProtocol: grpc
+      name: otlp-grpc
+      port: 4317
+      protocol: TCP
+      targetPort: 4317
+    - appProtocol: http
+      name: otlp-http
+      port: 4318
+      protocol: TCP
+      targetPort: 4318
+    selector:
+      app.kubernetes.io/component: opentelemetry-collector
+      app.kubernetes.io/instance: opentelemetry-operator-system.opentelemetry-kube-stack-daemon
+      app.kubernetes.io/managed-by: opentelemetry-operator
+      app.kubernetes.io/part-of: opentelemetry
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      meta.helm.sh/release-name: opentelemetry-kube-stack
+      meta.helm.sh/release-namespace: opentelemetry-operator-system
+    creationTimestamp: "2026-12-10T20:05:17Z"
+    labels:
+      app.kubernetes.io/component: opentelemetry-collector
+      app.kubernetes.io/instance: opentelemetry-operator-system.opentelemetry-kube-stack-daemon
+      app.kubernetes.io/managed-by: opentelemetry-operator
+      app.kubernetes.io/name: opentelemetry-kube-stack-daemon-collector-monitoring
+      app.kubernetes.io/part-of: opentelemetry
+      app.kubernetes.io/version: latest
+      helm.sh/chart: opentelemetry-kube-stack-0.29.0
+      operator.opentelemetry.io/collector-monitoring-service: Exists
+      operator.opentelemetry.io/collector-service-type: monitoring
+      release: opentelemetry-kube-stack
+    name: opentelemetry-kube-stack-daemon-collector-monitoring
+    namespace: opentelemetry-operator-system
+    ownerReferences:
+    - apiVersion: opentelemetry.io/v1beta1
+      blockOwnerDeletion: true
+      controller: true
+      kind: OpenTelemetryCollector
+      name: opentelemetry-kube-stack-daemon
+      uid: 044f543c-daa9-44fd-9318-4913a97b03fc
+    resourceVersion: "30840"
+    uid: 1afa3a5a-a7d3-484f-9453-72b6dd7967c5
+  spec:
+    clusterIP: 10.43.21.61
+    clusterIPs:
+    - 10.43.21.61
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: monitoring
+      port: 8888
+      protocol: TCP
+      targetPort: 8888
+    selector:
+      app.kubernetes.io/component: opentelemetry-collector
+      app.kubernetes.io/instance: opentelemetry-operator-system.opentelemetry-kube-stack-daemon
+      app.kubernetes.io/managed-by: opentelemetry-operator
+      app.kubernetes.io/part-of: opentelemetry
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      meta.helm.sh/release-name: opentelemetry-kube-stack
+      meta.helm.sh/release-namespace: opentelemetry-operator-system
+    creationTimestamp: "2026-12-10T20:05:13Z"
+    labels:
+      app.kubernetes.io/component: controller-manager
+      app.kubernetes.io/instance: opentelemetry-kube-stack
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/name: opentelemetry-operator
+      app.kubernetes.io/part-of: opentelemetry-operator
+      app.kubernetes.io/version: 0.162.0
+      helm.sh/chart: opentelemetry-operator-0.128.0
+    name: opentelemetry-kube-stack-opentelemetry-operator
+    namespace: opentelemetry-operator-system
+    resourceVersion: "30720"
+    uid: bd1806f9-275a-4b1c-a236-1f2e973d5fd0
+  spec:
+    clusterIP: 10.43.112.69
+    clusterIPs:
+    - 10.43.112.69
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: metrics
+      port: 8443
+      protocol: TCP
+      targetPort: metrics
+    selector:
+      app.kubernetes.io/component: controller-manager
+      app.kubernetes.io/name: opentelemetry-operator
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      meta.helm.sh/release-name: opentelemetry-kube-stack
+      meta.helm.sh/release-namespace: opentelemetry-operator-system
+    creationTimestamp: "2026-12-10T20:05:13Z"
+    labels:
+      app.kubernetes.io/component: controller-manager
+      app.kubernetes.io/instance: opentelemetry-kube-stack
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/name: opentelemetry-operator
+      app.kubernetes.io/part-of: opentelemetry-operator
+      app.kubernetes.io/version: 0.162.0
+      helm.sh/chart: opentelemetry-operator-0.128.0
+    name: opentelemetry-kube-stack-opentelemetry-operator-webhook
+    namespace: opentelemetry-operator-system
+    resourceVersion: "30722"
+    uid: 15d33187-a1fb-4dcd-a316-ddb5eb7a4994
+  spec:
+    clusterIP: 10.43.139.108
+    clusterIPs:
+    - 10.43.139.108
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - port: 443
+      protocol: TCP
+      targetPort: webhook-server
+    selector:
+      app.kubernetes.io/component: controller-manager
+      app.kubernetes.io/name: opentelemetry-operator
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+kind: List
+metadata:
+  resourceVersion: ""

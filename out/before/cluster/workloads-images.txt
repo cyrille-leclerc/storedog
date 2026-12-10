@@ -1,0 +1,16 @@
+NS             NAME                     IMAGES
+default        datadog-agent            registry.datadoghq.com/agent:7.85.5,registry.datadoghq.com/agent:7.85.5,registry.datadoghq.com/agent:7.85.5,registry.datadoghq.com/agent:7.85.5
+kube-system    svclb-traefik-42efa277   rancher/klipper-lb:v0.4.17,rancher/klipper-lb:v0.4.17
+default        datadog-cluster-agent    registry.datadoghq.com/cluster-agent:7.85.5
+default        datadog-operator         registry.datadoghq.com/operator:1.32.0
+fake-traffic   puppeteer                storedog-local/puppeteer:dev
+kube-system    coredns                  rancher/mirrored-coredns-coredns:1.14.6
+kube-system    local-path-provisioner   rancher/local-path-provisioner:v0.0.36
+kube-system    metrics-server           rancher/mirrored-metrics-server:v0.9.0
+kube-system    traefik                  rancher/mirrored-library-traefik:3.7.8
+storedog       ads                      storedog-local/ads-java:dev
+storedog       backend                  storedog-local/backend:dev
+storedog       discounts                storedog-local/discounts:dev
+storedog       frontend                 storedog-local/frontend:dev
+storedog       service-proxy            storedog-local/nginx:dev
+storedog       worker                   storedog-local/backend:dev

@@ -265,6 +265,11 @@ The following command sets variables and deploys Puppeteer.
 envsubst < k8s-manifests/fake-traffic/puppeteer.yaml | kubectl apply -f -
 ```
 
+### Optional: APM with DDOT (Datadog OpenTelemetry)
+
+To send the APM of the Java, Node.js, and Python services over OTLP through a DDOT Collector instead of the Datadog
+Agent, see [`opentelemetry/README.md`](opentelemetry/README.md).
+
 ## Troubleshooting
 
 - Reset the all Storedog:

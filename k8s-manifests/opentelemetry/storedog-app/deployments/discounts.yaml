@@ -1,0 +1,185 @@
+# DDOT variant of k8s-manifests/storedog-app/deployments/discounts.yaml: the Datadog SDK of the image runs as the DDOT SDK
+# for Python, and exports traces and metrics over OTLP to the daemon DDOT Collector of k8s-manifests/opentelemetry.
+# Keep the rest of this file in sync with the default manifest. Rules: ADAPT-EXISTING-CONFIG.md of
+# https://github.com/DataDog/opentelemetry-examples/tree/5c0005723a85606063b4a06e6a689883abe006d7/guides/kubernetes/configuration/opentelemetry-kube-stack/ddot
+apiVersion: v1
+kind: Service
+metadata:
+  name: discounts
+spec:
+  ports:
+    - port: 2814
+      targetPort: 2814
+      name: http
+  selector:
+    app: store-discounts
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: discounts
+  labels:
+    app: store-discounts
+    team: discounts
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: store-discounts
+  template:
+    metadata:
+      labels:
+        app: store-discounts
+        team: discounts
+        # Not instrumented by the Datadog Admission Controller: the image loads the SDK (S-08, O-05, A-04).
+        admission.datadoghq.com/enabled: "false"
+        # Unified Service Tagging: same values as the resource.opentelemetry.io/* annotations, for the telemetry
+        # that the Datadog Agent collects about the containers, and the source of DD_SERVICE, DD_VERSION, and DD_ENV
+        # below (S-11). A label and an annotation can't read each other: change both together.
+        # From `DD_SERVICE: store-discounts` of the container env, which now reads this label.
+        tags.datadoghq.com/service: store-discounts
+        # From `DD_VERSION: ${DD_VERSION_DISCOUNTS}`, which DD_VERSION now reads from this label.
+        tags.datadoghq.com/version: "${DD_VERSION_DISCOUNTS}"
+        # From the DD_ENV key of the storedog-config ConfigMap (${DD_ENV}), which DD_ENV now reads from this label.
+        tags.datadoghq.com/env: ${DD_ENV}
+      annotations:
+        ad.datadoghq.com/discounts.logs: '[{"source": "python"}]'
+        # The service identity of the workload, read by the SDK through the downward API below, and by the
+        # k8s_attributes processor of the OpenTelemetry Collector: same values as the tags.datadoghq.com/* labels (S-11, C-03).
+        resource.opentelemetry.io/service.name: store-discounts
+        resource.opentelemetry.io/service.version: "${DD_VERSION_DISCOUNTS}"
+        resource.opentelemetry.io/deployment.environment.name: ${DD_ENV}
+        resource.opentelemetry.io/datadog.log.source: python
+    spec:
+      volumes:
+        - name: apmsocketpath
+          hostPath:
+            path: /var/run/datadog/
+      initContainers:
+        - name: wait-for-db
+          image: busybox:1.37.0
+          command: ['sh', '-c', 'until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done;']
+      containers:
+        - name: discounts
+          image: ${REGISTRY_URL}/discounts:${SD_TAG}
+          ports:
+            - containerPort: 2814
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: storedog-secrets
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: POSTGRES_USER
+            - name: POSTGRES_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: DB_HOST
+            # Kept to avoid any regression, but removable: the tags.datadoghq.com/* labels replace them (S-11).
+            - name: DD_ENV
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/env']
+            - name: DD_SERVICE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/service']
+            - name: DD_VERSION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/version']
+            - name: DD_RUNTIME_METRICS_ENABLED
+              value: "true"
+            - name: DD_PROFILING_ENABLED
+              value: "true"
+            - name: DD_PROFILING_ALLOCATION_ENABLED
+              value: "true"
+            - name: DD_PROFILING_TIMELINE_ENABLED
+              value: "true"
+            # --- DDOT SDK (ADAPT-EXISTING-CONFIG.md, S-08) ---
+            # Kept from the default manifest above: DD_ENV, DD_SERVICE, DD_VERSION (now read from the labels), DD_RUNTIME_METRICS_ENABLED, and the
+            # DD_PROFILING_* settings (S-06, S-13). The profiles and the Remote Configuration still go to the Datadog Agent
+            # through the apmsocketpath socket: DD_AGENT_HOST isn't set, so the SDK keeps using the socket (S-02).
+            ## OpenTelemetry SDK configuration
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318
+            # The DDOT SDK for Python needs HTTP/protobuf without the OpenTelemetry Operator (S-03)
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: http/protobuf
+            - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
+              value: delta
+            - name: OTEL_SEMCONV_STABILITY_OPT_IN
+              value: http,database,rpc,messaging
+            ## Resource attributes (https://opentelemetry.io/docs/specs/semconv/non-normative/k8s-attributes/), from the
+            ## resource.opentelemetry.io/* annotations of the pod, so that each value is set once
+            - name: OTEL_SERVICE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
+            - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
+            - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
+            # Must equal the name of this container: the downward API can't read it
+            - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME
+              value: discounts
+            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.name
+            - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.uid
+            - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: spec.nodeName
+            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.namespace
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION)
+            ## DDOT SDK configuration (S-01)
+            - name: OTEL_TRACES_EXPORTER
+              value: otlp
+            - name: DD_TRACE_OTEL_ENABLED
+              value: "true"
+            # The Datadog Agent tails the JSON logs from the standard output: with true, the DDOT SDK for Python
+            # would also export them over OTLP, and they would reach Datadog twice (S-10, S-13)
+            - name: DD_LOGS_OTEL_ENABLED
+              value: "false"
+            - name: DD_METRICS_OTEL_ENABLED
+              value: "true"
+            - name: DD_TRACE_OTEL_SEMANTICS_ENABLED
+              value: "true"
+            # The trace and span IDs in the JSON log lines, for trace-log correlation (S-13)
+            - name: DD_LOGS_INJECTION
+              value: "true"
+            # The datadog connector of the OpenTelemetry Collector computes the APM trace metrics (C-02)
+            - name: OTEL_TRACES_SPAN_METRICS_ENABLED
+              value: "false"
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "200m"
+          volumeMounts:
+            - name: apmsocketpath
+              mountPath: /var/run/datadog

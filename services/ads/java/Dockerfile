@@ -30,6 +30,9 @@ ENV APP_HOME=/usr/app/ \
 WORKDIR $APP_HOME
 COPY --from=temp_build_image $APP_HOME/build/libs/*.jar store-ads.jar
 
-RUN wget -O dd-java-agent.jar 'https://dtdg.co/latest-java-tracer'
+# Pin dd-java-agent: 1.68.0 or later is required by the DDOT SDK settings (ADAPT-EXISTING-CONFIG.md, S-09).
+# The same agent runs as the Datadog SDK (default deployment) or as the DDOT SDK (k8s-manifests/opentelemetry).
+ARG DD_JAVA_AGENT_VERSION=1.69.1
+RUN wget -O dd-java-agent.jar "https://repo1.maven.org/maven2/com/datadoghq/dd-java-agent/${DD_JAVA_AGENT_VERSION}/dd-java-agent-${DD_JAVA_AGENT_VERSION}.jar"
 
 ENTRYPOINT ["java", "-javaagent:/usr/app/dd-java-agent.jar", "-jar", "store-ads.jar"]
