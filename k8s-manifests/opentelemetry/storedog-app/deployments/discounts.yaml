@@ -33,10 +33,19 @@ spec:
         team: discounts
         # Not instrumented by the Datadog Admission Controller: the image loads the SDK (S-08, O-05, A-04).
         admission.datadoghq.com/enabled: "false"
+        # Unified Service Tagging: same values as the resource.opentelemetry.io/* annotations, for the telemetry
+        # that the Datadog Agent collects about the containers, and the source of DD_SERVICE, DD_VERSION, and DD_ENV
+        # below (S-11). A label and an annotation can't read each other: change both together.
+        # From `DD_SERVICE: store-discounts` of the container env, which now reads this label.
+        tags.datadoghq.com/service: store-discounts
+        # From `DD_VERSION: ${DD_VERSION_DISCOUNTS}`, which DD_VERSION now reads from this label.
+        tags.datadoghq.com/version: "${DD_VERSION_DISCOUNTS}"
+        # From the DD_ENV key of the storedog-config ConfigMap (${DD_ENV}), which DD_ENV now reads from this label.
+        tags.datadoghq.com/env: ${DD_ENV}
       annotations:
         ad.datadoghq.com/discounts.logs: '[{"source": "python"}]'
         # The service identity of the workload, read by the SDK through the downward API below, and by the
-        # k8s_attributes processor of the OpenTelemetry Collector: same values as DD_SERVICE, DD_VERSION, and DD_ENV (S-11, C-03).
+        # k8s_attributes processor of the OpenTelemetry Collector: same values as the tags.datadoghq.com/* labels (S-11, C-03).
         resource.opentelemetry.io/service.name: store-discounts
         resource.opentelemetry.io/service.version: "${DD_VERSION_DISCOUNTS}"
         resource.opentelemetry.io/deployment.environment.name: ${DD_ENV}
@@ -71,15 +80,19 @@ spec:
                 configMapKeyRef:
                   name: storedog-config
                   key: DB_HOST
+            # Kept to avoid any regression, but removable: the tags.datadoghq.com/* labels replace them (S-11).
             - name: DD_ENV
               valueFrom:
-                configMapKeyRef:
-                  name: storedog-config
-                  key: DD_ENV
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/env']
             - name: DD_SERVICE
-              value: store-discounts
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/service']
             - name: DD_VERSION
-              value: ${DD_VERSION_DISCOUNTS}
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/version']
             - name: DD_RUNTIME_METRICS_ENABLED
               value: "true"
             - name: DD_PROFILING_ENABLED
@@ -89,7 +102,7 @@ spec:
             - name: DD_PROFILING_TIMELINE_ENABLED
               value: "true"
             # --- DDOT SDK (ADAPT-EXISTING-CONFIG.md, S-08) ---
-            # Kept from the default manifest above: DD_ENV, DD_SERVICE, DD_VERSION, DD_RUNTIME_METRICS_ENABLED, and the
+            # Kept from the default manifest above: DD_ENV, DD_SERVICE, DD_VERSION (now read from the labels), DD_RUNTIME_METRICS_ENABLED, and the
             # DD_PROFILING_* settings (S-06, S-13). The profiles and the Remote Configuration still go to the Datadog Agent
             # through the apmsocketpath socket: DD_AGENT_HOST isn't set, so the SDK keeps using the socket (S-02).
             ## OpenTelemetry SDK configuration

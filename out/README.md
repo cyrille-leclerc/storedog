@@ -84,7 +84,7 @@ the image tag, instead of `DD_VERSION=1.0.0`.
 | S-07 | DDOT workloads | to apply | JVM and Node.js runtime metrics over OTLP with OpenTelemetry names; Python stays on DogStatsD |
 | S-09 | `ads` | to apply | `dd-java-agent` pinned to 1.69.1 in the Dockerfile; no `-Ddd.*` properties, no `JAVA_TOOL_OPTIONS`; memory limit 512Mi to 768Mi |
 | S-10 | DDOT workloads | already satisfied | The Agent tails the JSON logs, which carry `dd.trace_id`; `DD_LOGS_OTEL_ENABLED=false` for Node.js and Python |
-| S-11 | DDOT workloads | to apply | Service identity from `DD_SERVICE`, `DD_VERSION`, `DD_ENV`, unchanged |
+| S-11 | DDOT workloads | to apply | Service identity from `DD_SERVICE`, `DD_VERSION`, `DD_ENV`, unchanged. Added afterwards, from S-11's Fix (skill finding F13): `tags.datadoghq.com/*` labels with the same values, read by the `DD_*` variables |
 | S-12 | — | skipped | Level 1: the SDKs export to the daemon DDOT Collector, not to the Agent |
 | S-13 | DDOT workloads | to apply, with warnings | Operation names change for `discounts` and `frontend`; trace sampling unset, so every trace is kept (open decision); `discounts` upgraded to `ddtrace` 4.17.2 |
 | S-13 | `backend`, `worker`, `service-proxy` | skipped | No DDOT SDK for Ruby and `nginx-datadog`: they stay on the Datadog SDK and the Agent socket; default propagation styles keep the traces connected |

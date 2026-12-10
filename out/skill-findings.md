@@ -34,6 +34,7 @@ inferred and not triggered.
 | [F10](#f10-nodejs-http--fetch-pairs-look-like-a-duplicate) | Low | verify-otel Step 5 | Node.js `http` + `fetch` client span pairs look like a DDOT duplicate |
 | [F11](#f11-trace-lookup-from-a-log-usually-finds-nothing) | Low | verify-otel Step 4 | Looking up a trace from a log's trace ID usually finds nothing |
 | [F12](#f12-daemon-collector-cant-find-container-ids) | Low | Guide reference values | The daemon collector warns that it can't find container IDs |
+| [F13](#f13-the-audit-extract-hides-fixes-such-as-the-s-11-labels) | Medium | adapt-otel Steps 2–3 | The audit extract drops the Fix bullets, so the S-11 `tags.datadoghq.com/*` labels were never added |
 
 ## High
 
@@ -192,6 +193,31 @@ check whether spans lost container tags. Pod, deployment, and version tags were 
 
 **Suggested fix:** check whether `infraattributes` needs the mount, and either add it to the reference or document the
 warning as harmless.
+
+### F13: The audit extract hides fixes, such as the S-11 labels
+
+**Status:** reproduced · **Where:** adapt-otel Step 2 (audit extract) and Step 3 (writing the changes)
+
+Found by comparing this run with an earlier dry run of the same migration, cyrille-leclerc/storedog#2. Listed after
+F12 because it was found later; its severity is Medium.
+
+**What happens:** the Step 2 extract keeps only the Requirement, Recommendation, and Conflicts lines of each rule, and
+drops the Fix bullets. The S-11 requirements only ask for the `resource.opentelemetry.io/*` annotations, built from the
+existing `DD_SERVICE`, `DD_VERSION`, and `DD_ENV`. The step to add the `tags.datadoghq.com/*` labels and make the
+`DD_*` variables read them is only in S-11's Fix.
+
+The skill says to "load a whole rule only for its fix, in Step 3". The deployments were written from the S-08 example,
+and S-11 was never loaded in full. So the labels were left out. Dry run #2, on an earlier skill revision, added them.
+
+**Impact here:** low. The `DD_*` variables kept literal values that equal the annotations, and the Agent tags container
+data from them too. But the labels weren't the single source of the service identity that the guide requires, so a
+later `kubectl label` of the version could leave `DD_VERSION` and `service.version` apart.
+
+**Fixed:**
+- In the skill, agent-skills#253: Step 3 now says to load the whole rule of every `to apply` finding before writing
+  its change, and names S-11 as the example.
+- In this PR: the three DDOT deployments now carry the labels, and `DD_ENV`, `DD_SERVICE`, and `DD_VERSION` read them
+  with the downward API. The rendered values are unchanged: `store-*`, `1.0.0`, `storedog-k8s`.
 
 ## Guide predictions that held
 
