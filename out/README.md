@@ -3,7 +3,8 @@
 Output of a dry run of the `dd-apm` skill (`k8s-otel/adapt-otel`, Steps 1 to 3) from
 `agent-skills/dd-apm` on branch `chore/dd-apm-otel-bump-guide-rev` (commit `3364e30`, guide revision
 `5c0005723a85606063b4a06e6a689883abe006d7`). **Nothing was applied to the cluster for the migration**: the changes are
-on the branch `ddot-migration-dry-run` of this repository, and the cluster still runs the Datadog SDKs.
+on the branch `ddot-migration-dry-run` of this repository. Step 4 then rolled them out: see
+[`verify/verify-results.md`](verify/verify-results.md).
 
 - Cluster: `rancher-desktop` context, one k3s v1.36.3 node `lima-rancher-desktop`, arm64, Docker runtime
 - Datadog: site `datadoghq.eu`, `DatadogAgent` `datadog` in `default`, cluster name `storedog-k8s`, env `storedog-k8s`
@@ -31,8 +32,9 @@ on the branch `ddot-migration-dry-run` of this repository, and the cluster still
 
 - `service-proxy` runs with `hostNetwork: false` (patched in place): port 80 of the node is taken by the Traefik
   LoadBalancer of k3s. Open the store with `kubectl port-forward -n storedog svc/service-proxy 8080:80`.
-- `puppeteer` is scaled to 0: it wrote about 19 GB of ephemeral storage, put the node under `DiskPressure`, and was
-  evicted about 3,000 times. Its manifest has no `ephemeral-storage` limit (pre-existing issue of the repository).
+- `puppeteer` is scaled to 0, with a 2Gi `ephemeral-storage` limit patched in: its base image is amd64 only, Chrome
+  crashes under QEMU on this arm64 node and writes a core dump per crash, about 19 GB in an hour, which put the node
+  under `DiskPressure`. A `curl-traffic` Deployment in `fake-traffic` sends the traffic instead.
 - The `DatadogAgent` uses `site: datadoghq.eu` (the `.env` of this repository), where
   `k8s-manifests/datadog/datadog-agent.yaml` hardcodes `datadoghq.com`.
 - Images are built locally for arm64 as `storedog-local/<service>:dev` (the published images are amd64 only).
@@ -100,8 +102,8 @@ the image tag, instead of `DD_VERSION=1.0.0`.
   `storedog-local/discounts:dev-ddot` with `ddtrace` 4.17.2; `frontend:dev-ddot` is `frontend:dev`).
 - Not checked: the `OpenTelemetryCollector` against its CRD, which isn't installed yet (Step 4).
 
-## Next: Step 4, not run
+## Step 4: rolled out and verified
 
-The rollout commands are in [`../k8s-manifests/opentelemetry/README.md`](../k8s-manifests/opentelemetry/README.md):
-cert-manager, the `datadog-secret` of `opentelemetry-operator-system`, the Kube Stack chart, the rollout wait, the OTLP
-check from `storedog`, then `ads` as the canary, `discounts`, and `frontend`, and `verify-otel`.
+The rollout and the `verify-otel` results are in [`verify/verify-results.md`](verify/verify-results.md), with the
+rollout times in [`rollout-times.env`](rollout-times.env). Captures of the cluster after the rollout are in
+`after/cluster/`.

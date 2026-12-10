@@ -1,0 +1,1987 @@
+apiVersion: v1
+items:
+- apiVersion: v1
+  kind: Pod
+  metadata:
+    annotations:
+      ad.datadoghq.com/ads.logs: '[{"source": "java"}]'
+      resource.opentelemetry.io/datadog.log.source: java
+      resource.opentelemetry.io/deployment.environment.name: storedog-k8s
+      resource.opentelemetry.io/service.name: store-ads
+      resource.opentelemetry.io/service.version: 1.0.0
+    creationTimestamp: "2026-12-10T20:05:56Z"
+    generateName: ads-7b44d7c9cd-
+    generation: 1
+    labels:
+      admission.datadoghq.com/enabled: "false"
+      app: store-ads
+      pod-template-hash: 7b44d7c9cd
+      team: advertisements
+    name: ads-7b44d7c9cd-th6bj
+    namespace: storedog
+    ownerReferences:
+    - apiVersion: apps/v1
+      blockOwnerDeletion: true
+      controller: true
+      kind: ReplicaSet
+      name: ads-7b44d7c9cd
+      uid: aae3c2c5-a386-4562-ba9c-f629d3c7e8b6
+    resourceVersion: "31124"
+    uid: d0ff8cc9-0214-41f3-b348-15347a4d05e0
+  spec:
+    containers:
+    - env:
+      - name: POSTGRES_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            key: POSTGRES_PASSWORD
+            name: storedog-secrets
+      - name: POSTGRES_USER
+        valueFrom:
+          configMapKeyRef:
+            key: POSTGRES_USER
+            name: storedog-config
+      - name: POSTGRES_HOST
+        valueFrom:
+          configMapKeyRef:
+            key: DB_HOST
+            name: storedog-config
+      - name: DD_ENV
+        valueFrom:
+          configMapKeyRef:
+            key: DD_ENV
+            name: storedog-config
+      - name: DD_SERVICE
+        value: store-ads
+      - name: DD_VERSION
+        value: 1.0.0
+      - name: DD_RUNTIME_METRICS_ENABLED
+        value: "true"
+      - name: DD_PROFILING_ENABLED
+        value: "true"
+      - name: DD_PROFILING_ALLOCATION_ENABLED
+        value: "true"
+      - name: DD_PROFILING_TIMELINE_ENABLED
+        value: "true"
+      - name: OTEL_EXPORTER_OTLP_ENDPOINT
+        value: http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318
+      - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
+        value: delta
+      - name: OTEL_SEMCONV_STABILITY_OPT_IN
+        value: http,database,rpc,messaging
+      - name: OTEL_SERVICE_NAME
+        valueFrom:
+          fieldRef:
+            apiVersion: v1
+            fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
+      - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
+        valueFrom:
+          fieldRef:
+            apiVersion: v1
+            fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
+      - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
+        valueFrom:
+          fieldRef:
+            apiVersion: v1
+            fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
+      - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME
+        value: ads
+      - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
+        valueFrom:
+          fieldRef:
+            apiVersion: v1
+            fieldPath: metadata.name
+      - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
+        valueFrom:
+          fieldRef:
+            apiVersion: v1
+            fieldPath: metadata.uid
+      - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
+        valueFrom:
+          fieldRef:
+            apiVersion: v1
+            fieldPath: spec.nodeName
+      - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
+        valueFrom:
+          fieldRef:
+            apiVersion: v1
+            fieldPath: metadata.namespace
+      - name: OTEL_RESOURCE_ATTRIBUTES
+        value: deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION)
+      - name: OTEL_TRACES_EXPORTER
+        value: otlp
+      - name: DD_TRACE_OTEL_ENABLED
+        value: "true"
+      - name: DD_LOGS_OTEL_ENABLED
+        value: "true"
+      - name: DD_METRICS_OTEL_ENABLED
+        value: "true"
+      - name: DD_TRACE_OTEL_SEMANTICS_ENABLED
+        value: "true"
+      - name: DD_LOGS_INJECTION
+        value: "true"
+      - name: OTEL_TRACES_SPAN_METRICS_ENABLED
+        value: "false"
+      image: storedog-local/ads-java:dev-ddot
+      imagePullPolicy: IfNotPresent
+      name: ads
+      ports:
+      - containerPort: 3030
+        protocol: TCP
+      resources:
+        limits:
+          cpu: 400m
+          memory: 768Mi
+        requests:
+          cpu: 200m
+          memory: 256Mi
+      terminationMessagePath: /dev/termination-log
+      terminationMessagePolicy: File
+      volumeMounts:
+      - mountPath: /var/run/datadog
+        name: apmsocketpath
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-gk72v
+        readOnly: true
+    dnsPolicy: ClusterFirst
+    enableServiceLinks: true
+    nodeName: lima-rancher-desktop
+    preemptionPolicy: PreemptLowerPriority
+    priority: 0
+    restartPolicy: Always
+    schedulerName: default-scheduler
+    securityContext: {}
+    serviceAccount: default
+    serviceAccountName: default
+    terminationGracePeriodSeconds: 30
+    tolerations:
+    - effect: NoExecute
+      key: node.kubernetes.io/not-ready
+      operator: Exists
+      tolerationSeconds: 300
+    - effect: NoExecute
+      key: node.kubernetes.io/unreachable
+      operator: Exists
+      tolerationSeconds: 300
+    volumes:
+    - hostPath:
+        path: /var/run/datadog/
+        type: ""
+      name: apmsocketpath
+    - name: kube-api-access-gk72v
+      projected:
+        defaultMode: 420
+        sources:
+        - serviceAccountToken:
+            expirationSeconds: 3607
+            path: token
+        - configMap:
+            items:
+            - key: ca.crt
+              path: ca.crt
+            name: kube-root-ca.crt
+        - downwardAPI:
+            items:
+            - fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.namespace
+              path: namespace
+  status:
+    allocatedResources:
+      cpu: 200m
+      memory: 256Mi
+    conditions:
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T20:05:56Z"
+      observedGeneration: 1
+      status: "True"
+      type: PodReadyToStartContainers
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T20:05:56Z"
+      observedGeneration: 1
+      status: "True"
+      type: Initialized
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T20:05:56Z"
+      observedGeneration: 1
+      status: "True"
+      type: Ready
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T20:05:56Z"
+      observedGeneration: 1
+      status: "True"
+      type: ContainersReady
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T20:05:56Z"
+      observedGeneration: 1
+      status: "True"
+      type: PodScheduled
+    containerStatuses:
+    - allocatedResources:
+        cpu: 200m
+        memory: 256Mi
+      containerID: docker://de246515ba6ef0099d9a448c454e9740ec4c0b88c83a54b6437c2a3fc7510331
+      image: storedog-local/ads-java:dev-ddot
+      imageID: docker-pullable://storedog-local/ads-java@sha256:22d77132fd3b7a86e201f33c73eb5ee10f67159bb0e626c4e9d4ad380ce4763b
+      lastState: {}
+      name: ads
+      ready: true
+      resources:
+        limits:
+          cpu: 400m
+          memory: 768Mi
+        requests:
+          cpu: 200m
+          memory: 256Mi
+      restartCount: 0
+      started: true
+      state:
+        running:
+          startedAt: "2026-12-10T20:05:56Z"
+      volumeMounts:
+      - mountPath: /var/run/datadog
+        name: apmsocketpath
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-gk72v
+        readOnly: true
+        recursiveReadOnly: Disabled
+    hostIP: 192.168.5.15
+    hostIPs:
+    - ip: 192.168.5.15
+    observedGeneration: 1
+    phase: Running
+    podIP: 10.42.0.34
+    podIPs:
+    - ip: 10.42.0.34
+    qosClass: Burstable
+    resources:
+      limits:
+        cpu: 400m
+        memory: 768Mi
+      requests:
+        cpu: 181m
+        memory: 256Mi
+    startTime: "2026-12-10T20:05:56Z"
+- apiVersion: v1
+  kind: Pod
+  metadata:
+    annotations:
+      ad.datadoghq.com/backend.logs: '[{"source": "ruby", "auto_multi_line_detection":
+        true}]'
+    creationTimestamp: "2026-12-10T18:21:23Z"
+    generateName: backend-66bb456999-
+    generation: 1
+    labels:
+      app: store-backend
+      pod-template-hash: 66bb456999
+      team: backend
+    name: backend-66bb456999-lp52t
+    namespace: storedog
+    ownerReferences:
+    - apiVersion: apps/v1
+      blockOwnerDeletion: true
+      controller: true
+      kind: ReplicaSet
+      name: backend-66bb456999
+      uid: ce34fab4-aeb8-47cb-bf78-264586bcddea
+    resourceVersion: "1546"
+    uid: 73088dce-3895-4cf8-9963-1aa282d41c58
+  spec:
+    containers:
+    - env:
+      - name: REDIS_URL
+        valueFrom:
+          configMapKeyRef:
+            key: REDIS_URL
+            name: storedog-config
+      - name: DB_HOST
+        valueFrom:
+          configMapKeyRef:
+            key: DB_HOST
+            name: storedog-config
+      - name: DB_PORT
+        valueFrom:
+          configMapKeyRef:
+            key: DB_PORT
+            name: storedog-config
+      - name: POSTGRES_USER
+        valueFrom:
+          configMapKeyRef:
+            key: POSTGRES_USER
+            name: storedog-config
+      - name: POSTGRES_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            key: POSTGRES_PASSWORD
+            name: storedog-secrets
+      - name: RAILS_ENV
+        valueFrom:
+          configMapKeyRef:
+            key: RAILS_ENV
+            name: storedog-config
+      - name: DB_POOL
+        valueFrom:
+          configMapKeyRef:
+            key: DB_POOL
+            name: storedog-config
+      - name: MAX_THREADS
+        valueFrom:
+          configMapKeyRef:
+            key: MAX_THREADS
+            name: storedog-config
+      - name: DD_ENV
+        valueFrom:
+          configMapKeyRef:
+            key: DD_ENV
+            name: storedog-config
+      - name: DD_SERVICE
+        value: store-backend
+      - name: DD_VERSION
+        value: 1.0.0
+      - name: DD_RUNTIME_METRICS_ENABLED
+        value: "true"
+      - name: DD_PROFILING_ENABLED
+        value: "true"
+      - name: DD_PROFILING_ALLOCATION_ENABLED
+        value: "true"
+      - name: DD_PROFILING_TIMELINE_ENABLED
+        value: "true"
+      image: storedog-local/backend:dev
+      imagePullPolicy: IfNotPresent
+      name: backend
+      ports:
+      - containerPort: 4000
+        protocol: TCP
+      resources:
+        limits:
+          cpu: 500m
+          memory: 1Gi
+        requests:
+          cpu: 250m
+          memory: 512Mi
+      terminationMessagePath: /dev/termination-log
+      terminationMessagePolicy: File
+      volumeMounts:
+      - mountPath: /var/run/datadog
+        name: apmsocketpath
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-d5hk5
+        readOnly: true
+    dnsPolicy: ClusterFirst
+    enableServiceLinks: true
+    initContainers:
+    - command:
+      - sh
+      - -c
+      - until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done;
+      image: busybox:1.37.0
+      imagePullPolicy: IfNotPresent
+      name: wait-for-db
+      resources: {}
+      terminationMessagePath: /dev/termination-log
+      terminationMessagePolicy: File
+      volumeMounts:
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-d5hk5
+        readOnly: true
+    nodeName: lima-rancher-desktop
+    preemptionPolicy: PreemptLowerPriority
+    priority: 0
+    restartPolicy: Always
+    schedulerName: default-scheduler
+    securityContext: {}
+    serviceAccount: default
+    serviceAccountName: default
+    terminationGracePeriodSeconds: 30
+    tolerations:
+    - effect: NoExecute
+      key: node.kubernetes.io/not-ready
+      operator: Exists
+      tolerationSeconds: 300
+    - effect: NoExecute
+      key: node.kubernetes.io/unreachable
+      operator: Exists
+      tolerationSeconds: 300
+    volumes:
+    - hostPath:
+        path: /var/run/datadog/
+        type: ""
+      name: apmsocketpath
+    - name: kube-api-access-d5hk5
+      projected:
+        defaultMode: 420
+        sources:
+        - serviceAccountToken:
+            expirationSeconds: 3607
+            path: token
+        - configMap:
+            items:
+            - key: ca.crt
+              path: ca.crt
+            name: kube-root-ca.crt
+        - downwardAPI:
+            items:
+            - fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.namespace
+              path: namespace
+  status:
+    allocatedResources:
+      cpu: 250m
+      memory: 512Mi
+    conditions:
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:21:24Z"
+      observedGeneration: 1
+      status: "True"
+      type: PodReadyToStartContainers
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:21:34Z"
+      observedGeneration: 1
+      status: "True"
+      type: Initialized
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:21:34Z"
+      observedGeneration: 1
+      status: "True"
+      type: Ready
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:21:34Z"
+      observedGeneration: 1
+      status: "True"
+      type: ContainersReady
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:21:23Z"
+      observedGeneration: 1
+      status: "True"
+      type: PodScheduled
+    containerStatuses:
+    - allocatedResources:
+        cpu: 250m
+        memory: 512Mi
+      containerID: docker://bd9e9963dd2626980de29685a53d5140ef2d407a7f0006ea5358935cc9089d70
+      image: storedog-local/backend:dev
+      imageID: docker-pullable://storedog-local/backend@sha256:424e4fedbf99889cd831bc9c42a1e49154280429b5991c231424dcc4a32e7a80
+      lastState: {}
+      name: backend
+      ready: true
+      resources:
+        limits:
+          cpu: 500m
+          memory: 1Gi
+        requests:
+          cpu: 250m
+          memory: 512Mi
+      restartCount: 0
+      started: true
+      state:
+        running:
+          startedAt: "2026-12-10T18:21:34Z"
+      volumeMounts:
+      - mountPath: /var/run/datadog
+        name: apmsocketpath
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-d5hk5
+        readOnly: true
+        recursiveReadOnly: Disabled
+    hostIP: 192.168.5.15
+    hostIPs:
+    - ip: 192.168.5.15
+    initContainerStatuses:
+    - containerID: docker://3d2ef3eec8b29d21aa076f45379ac762855b402c7f66b499055d3191cc3b6577
+      image: busybox:1.37
+      imageID: docker-pullable://busybox@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+      lastState: {}
+      name: wait-for-db
+      ready: true
+      resources: {}
+      restartCount: 0
+      started: false
+      state:
+        terminated:
+          containerID: docker://3d2ef3eec8b29d21aa076f45379ac762855b402c7f66b499055d3191cc3b6577
+          exitCode: 0
+          finishedAt: "2026-12-10T18:21:33Z"
+          reason: Completed
+          startedAt: "2026-12-10T18:21:24Z"
+      volumeMounts:
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-d5hk5
+        readOnly: true
+        recursiveReadOnly: Disabled
+    observedGeneration: 1
+    phase: Running
+    podIP: 10.42.0.11
+    podIPs:
+    - ip: 10.42.0.11
+    qosClass: Burstable
+    resources:
+      limits:
+        cpu: 500m
+        memory: 1Gi
+      requests:
+        cpu: 232m
+        memory: 512Mi
+    startTime: "2026-12-10T18:21:23Z"
+- apiVersion: v1
+  kind: Pod
+  metadata:
+    annotations:
+      ad.datadoghq.com/discounts.logs: '[{"source": "python"}]'
+      resource.opentelemetry.io/datadog.log.source: python
+      resource.opentelemetry.io/deployment.environment.name: storedog-k8s
+      resource.opentelemetry.io/service.name: store-discounts
+      resource.opentelemetry.io/service.version: 1.0.0
+    creationTimestamp: "2026-12-10T20:08:43Z"
+    generateName: discounts-796c6788f6-
+    generation: 1
+    labels:
+      admission.datadoghq.com/enabled: "false"
+      app: store-discounts
+      pod-template-hash: 796c6788f6
+      team: discounts
+    name: discounts-796c6788f6-h9xzq
+    namespace: storedog
+    ownerReferences:
+    - apiVersion: apps/v1
+      blockOwnerDeletion: true
+      controller: true
+      kind: ReplicaSet
+      name: discounts-796c6788f6
+      uid: 822abebf-278e-45af-bc30-9b3f058ac6f8
+    resourceVersion: "31428"
+    uid: df1c76eb-68b0-4998-9bc8-f8e8005aacfd
+  spec:
+    containers:
+    - env:
+      - name: POSTGRES_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            key: POSTGRES_PASSWORD
+            name: storedog-secrets
+      - name: POSTGRES_USER
+        valueFrom:
+          configMapKeyRef:
+            key: POSTGRES_USER
+            name: storedog-config
+      - name: POSTGRES_HOST
+        valueFrom:
+          configMapKeyRef:
+            key: DB_HOST
+            name: storedog-config
+      - name: DD_ENV
+        valueFrom:
+          configMapKeyRef:
+            key: DD_ENV
+            name: storedog-config
+      - name: DD_SERVICE
+        value: store-discounts
+      - name: DD_VERSION
+        value: 1.0.0
+      - name: DD_RUNTIME_METRICS_ENABLED
+        value: "true"
+      - name: DD_PROFILING_ENABLED
+        value: "true"
+      - name: DD_PROFILING_ALLOCATION_ENABLED
+        value: "true"
+      - name: DD_PROFILING_TIMELINE_ENABLED
+        value: "true"
+      - name: OTEL_EXPORTER_OTLP_ENDPOINT
+        value: http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318
+      - name: OTEL_EXPORTER_OTLP_PROTOCOL
+        value: http/protobuf
+      - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
+        value: delta
+      - name: OTEL_SEMCONV_STABILITY_OPT_IN
+        value: http,database,rpc,messaging
+      - name: OTEL_SERVICE_NAME
+        valueFrom:
+          fieldRef:
+            apiVersion: v1
+            fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
+      - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
+        valueFrom:
+          fieldRef:
+            apiVersion: v1
+            fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
+      - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
+        valueFrom:
+          fieldRef:
+            apiVersion: v1
+            fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
+      - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME
+        value: discounts
+      - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
+        valueFrom:
+          fieldRef:
+            apiVersion: v1
+            fieldPath: metadata.name
+      - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
+        valueFrom:
+          fieldRef:
+            apiVersion: v1
+            fieldPath: metadata.uid
+      - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
+        valueFrom:
+          fieldRef:
+            apiVersion: v1
+            fieldPath: spec.nodeName
+      - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
+        valueFrom:
+          fieldRef:
+            apiVersion: v1
+            fieldPath: metadata.namespace
+      - name: OTEL_RESOURCE_ATTRIBUTES
+        value: deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION)
+      - name: OTEL_TRACES_EXPORTER
+        value: otlp
+      - name: DD_TRACE_OTEL_ENABLED
+        value: "true"
+      - name: DD_LOGS_OTEL_ENABLED
+        value: "false"
+      - name: DD_METRICS_OTEL_ENABLED
+        value: "true"
+      - name: DD_TRACE_OTEL_SEMANTICS_ENABLED
+        value: "true"
+      - name: DD_LOGS_INJECTION
+        value: "true"
+      - name: OTEL_TRACES_SPAN_METRICS_ENABLED
+        value: "false"
+      image: storedog-local/discounts:dev-ddot
+      imagePullPolicy: IfNotPresent
+      name: discounts
+      ports:
+      - containerPort: 2814
+        protocol: TCP
+      resources:
+        limits:
+          cpu: 200m
+          memory: 256Mi
+        requests:
+          cpu: 100m
+          memory: 128Mi
+      terminationMessagePath: /dev/termination-log
+      terminationMessagePolicy: File
+      volumeMounts:
+      - mountPath: /var/run/datadog
+        name: apmsocketpath
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-vjtxq
+        readOnly: true
+    dnsPolicy: ClusterFirst
+    enableServiceLinks: true
+    initContainers:
+    - command:
+      - sh
+      - -c
+      - until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done;
+      image: busybox:1.37.0
+      imagePullPolicy: IfNotPresent
+      name: wait-for-db
+      resources: {}
+      terminationMessagePath: /dev/termination-log
+      terminationMessagePolicy: File
+      volumeMounts:
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-vjtxq
+        readOnly: true
+    nodeName: lima-rancher-desktop
+    preemptionPolicy: PreemptLowerPriority
+    priority: 0
+    restartPolicy: Always
+    schedulerName: default-scheduler
+    securityContext: {}
+    serviceAccount: default
+    serviceAccountName: default
+    terminationGracePeriodSeconds: 30
+    tolerations:
+    - effect: NoExecute
+      key: node.kubernetes.io/not-ready
+      operator: Exists
+      tolerationSeconds: 300
+    - effect: NoExecute
+      key: node.kubernetes.io/unreachable
+      operator: Exists
+      tolerationSeconds: 300
+    volumes:
+    - hostPath:
+        path: /var/run/datadog/
+        type: ""
+      name: apmsocketpath
+    - name: kube-api-access-vjtxq
+      projected:
+        defaultMode: 420
+        sources:
+        - serviceAccountToken:
+            expirationSeconds: 3607
+            path: token
+        - configMap:
+            items:
+            - key: ca.crt
+              path: ca.crt
+            name: kube-root-ca.crt
+        - downwardAPI:
+            items:
+            - fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.namespace
+              path: namespace
+  status:
+    allocatedResources:
+      cpu: 100m
+      memory: 128Mi
+    conditions:
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T20:08:43Z"
+      observedGeneration: 1
+      status: "True"
+      type: PodReadyToStartContainers
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T20:08:44Z"
+      observedGeneration: 1
+      status: "True"
+      type: Initialized
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T20:08:44Z"
+      observedGeneration: 1
+      status: "True"
+      type: Ready
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T20:08:44Z"
+      observedGeneration: 1
+      status: "True"
+      type: ContainersReady
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T20:08:43Z"
+      observedGeneration: 1
+      status: "True"
+      type: PodScheduled
+    containerStatuses:
+    - allocatedResources:
+        cpu: 100m
+        memory: 128Mi
+      containerID: docker://7cc382fe5d987560de600c774f8fe83d3997b9c9803355ab63533a1b6fa6d0df
+      image: storedog-local/discounts:dev-ddot
+      imageID: docker-pullable://storedog-local/discounts@sha256:f13d1145a8390009a0b0aaef99230ce24c4bb67650169da40768ad47e23709ca
+      lastState: {}
+      name: discounts
+      ready: true
+      resources:
+        limits:
+          cpu: 200m
+          memory: 256Mi
+        requests:
+          cpu: 100m
+          memory: 128Mi
+      restartCount: 0
+      started: true
+      state:
+        running:
+          startedAt: "2026-12-10T20:08:44Z"
+      volumeMounts:
+      - mountPath: /var/run/datadog
+        name: apmsocketpath
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-vjtxq
+        readOnly: true
+        recursiveReadOnly: Disabled
+    hostIP: 192.168.5.15
+    hostIPs:
+    - ip: 192.168.5.15
+    initContainerStatuses:
+    - containerID: docker://cb67bf06b55033f5aa4eb531c1fe3fda766a775602e0e2196f1e729a518984ce
+      image: busybox:1.37
+      imageID: docker-pullable://busybox@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+      lastState: {}
+      name: wait-for-db
+      ready: true
+      resources: {}
+      restartCount: 0
+      started: false
+      state:
+        terminated:
+          containerID: docker://cb67bf06b55033f5aa4eb531c1fe3fda766a775602e0e2196f1e729a518984ce
+          exitCode: 0
+          finishedAt: "2026-12-10T20:08:43Z"
+          reason: Completed
+          startedAt: "2026-12-10T20:08:43Z"
+      volumeMounts:
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-vjtxq
+        readOnly: true
+        recursiveReadOnly: Disabled
+    observedGeneration: 1
+    phase: Running
+    podIP: 10.42.0.37
+    podIPs:
+    - ip: 10.42.0.37
+    qosClass: Burstable
+    resources:
+      limits:
+        cpu: 200m
+        memory: 256Mi
+      requests:
+        cpu: 79m
+        memory: 128Mi
+    startTime: "2026-12-10T20:08:43Z"
+- apiVersion: v1
+  kind: Pod
+  metadata:
+    annotations:
+      ad.datadoghq.com/frontend.logs: '[{"source": "nodejs", "auto_multi_line_detection":
+        true}]'
+      resource.opentelemetry.io/datadog.log.source: nodejs
+      resource.opentelemetry.io/deployment.environment.name: storedog-k8s
+      resource.opentelemetry.io/service.name: store-frontend-api
+      resource.opentelemetry.io/service.version: 1.0.0
+    creationTimestamp: "2026-12-10T20:08:44Z"
+    generateName: frontend-668bfb7b5-
+    generation: 1
+    labels:
+      admission.datadoghq.com/enabled: "false"
+      app: store-frontend-api
+      pod-template-hash: 668bfb7b5
+      team: frontend
+    name: frontend-668bfb7b5-fc9xq
+    namespace: storedog
+    ownerReferences:
+    - apiVersion: apps/v1
+      blockOwnerDeletion: true
+      controller: true
+      kind: ReplicaSet
+      name: frontend-668bfb7b5
+      uid: bd44eccb-0aa5-4a82-ad71-3af92f79ade3
+    resourceVersion: "31353"
+    uid: 5eeaab7f-e2a7-4733-8983-98accce4e89a
+  spec:
+    containers:
+    - command:
+      - npm
+      - run
+      - prod
+      env:
+      - name: NEXT_PUBLIC_ADS_ROUTE
+        valueFrom:
+          configMapKeyRef:
+            key: NEXT_PUBLIC_ADS_ROUTE
+            name: storedog-config
+      - name: NEXT_PUBLIC_DISCOUNTS_ROUTE
+        valueFrom:
+          configMapKeyRef:
+            key: NEXT_PUBLIC_DISCOUNTS_ROUTE
+            name: storedog-config
+      - name: NEXT_PUBLIC_DBM_ROUTE
+        valueFrom:
+          configMapKeyRef:
+            key: NEXT_PUBLIC_DBM_ROUTE
+            name: storedog-config
+      - name: NEXT_PUBLIC_FRONTEND_API_ROUTE
+        valueFrom:
+          configMapKeyRef:
+            key: NEXT_PUBLIC_FRONTEND_API_ROUTE
+            name: storedog-config
+      - name: NEXT_PUBLIC_SPREE_API_HOST
+        valueFrom:
+          configMapKeyRef:
+            key: NEXT_PUBLIC_SPREE_API_HOST
+            name: storedog-config
+      - name: NEXT_PUBLIC_SPREE_CLIENT_HOST
+        valueFrom:
+          configMapKeyRef:
+            key: NEXT_PUBLIC_SPREE_CLIENT_HOST
+            name: storedog-config
+      - name: NEXT_PUBLIC_SPREE_IMAGE_HOST
+        valueFrom:
+          configMapKeyRef:
+            key: NEXT_PUBLIC_SPREE_IMAGE_HOST
+            name: storedog-config
+      - name: NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN
+        valueFrom:
+          configMapKeyRef:
+            key: NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN
+            name: storedog-config
+      - name: NEXT_PUBLIC_DD_VERSION_FRONTEND
+        valueFrom:
+          configMapKeyRef:
+            key: NEXT_PUBLIC_DD_VERSION_FRONTEND
+            name: storedog-config
+      - name: NEXT_PUBLIC_DD_ENV
+        valueFrom:
+          configMapKeyRef:
+            key: DD_ENV
+            name: storedog-config
+      - name: NEXT_PUBLIC_DD_APPLICATION_ID
+        valueFrom:
+          secretKeyRef:
+            key: dd_application_id
+            name: datadog-secret
+      - name: NEXT_PUBLIC_DD_CLIENT_TOKEN
+        valueFrom:
+          secretKeyRef:
+            key: dd_client_token
+            name: datadog-secret
+      - name: DD_ENV
+        valueFrom:
+          configMapKeyRef:
+            key: DD_ENV
+            name: storedog-config
+      - name: DD_SERVICE
+        value: store-frontend-api
+      - name: DD_VERSION
+        valueFrom:
+          configMapKeyRef:
+            key: NEXT_PUBLIC_DD_VERSION_FRONTEND
+            name: storedog-config
+      - name: DD_RUNTIME_METRICS_ENABLED
+        value: "true"
+      - name: DD_PROFILING_ENABLED
+        value: "true"
+      - name: DD_PROFILING_ALLOCATION_ENABLED
+        value: "true"
+      - name: DD_PROFILING_TIMELINE_ENABLED
+        value: "true"
+      - name: OTEL_EXPORTER_OTLP_ENDPOINT
+        value: http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318
+      - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
+        value: delta
+      - name: OTEL_SEMCONV_STABILITY_OPT_IN
+        value: http,database,rpc,messaging
+      - name: OTEL_SERVICE_NAME
+        valueFrom:
+          fieldRef:
+            apiVersion: v1
+            fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
+      - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
+        valueFrom:
+          fieldRef:
+            apiVersion: v1
+            fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
+      - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
+        valueFrom:
+          fieldRef:
+            apiVersion: v1
+            fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
+      - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME
+        value: frontend
+      - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
+        valueFrom:
+          fieldRef:
+            apiVersion: v1
+            fieldPath: metadata.name
+      - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
+        valueFrom:
+          fieldRef:
+            apiVersion: v1
+            fieldPath: metadata.uid
+      - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
+        valueFrom:
+          fieldRef:
+            apiVersion: v1
+            fieldPath: spec.nodeName
+      - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
+        valueFrom:
+          fieldRef:
+            apiVersion: v1
+            fieldPath: metadata.namespace
+      - name: OTEL_RESOURCE_ATTRIBUTES
+        value: deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION)
+      - name: OTEL_TRACES_EXPORTER
+        value: otlp
+      - name: DD_TRACE_OTEL_ENABLED
+        value: "true"
+      - name: DD_LOGS_OTEL_ENABLED
+        value: "false"
+      - name: DD_METRICS_OTEL_ENABLED
+        value: "true"
+      - name: DD_TRACE_OTEL_SEMANTICS_ENABLED
+        value: "true"
+      - name: DD_LOGS_INJECTION
+        value: "true"
+      - name: OTEL_TRACES_SPAN_METRICS_ENABLED
+        value: "false"
+      image: storedog-local/frontend:dev-ddot
+      imagePullPolicy: IfNotPresent
+      livenessProbe:
+        failureThreshold: 5
+        httpGet:
+          path: /
+          port: 3000
+          scheme: HTTP
+        initialDelaySeconds: 40
+        periodSeconds: 30
+        successThreshold: 1
+        timeoutSeconds: 1
+      name: frontend
+      ports:
+      - containerPort: 3000
+        protocol: TCP
+      readinessProbe:
+        failureThreshold: 3
+        httpGet:
+          path: /
+          port: 3000
+          scheme: HTTP
+        initialDelaySeconds: 30
+        periodSeconds: 20
+        successThreshold: 1
+        timeoutSeconds: 5
+      resources:
+        limits:
+          memory: 2Gi
+        requests:
+          cpu: 100m
+          memory: 256Mi
+      terminationMessagePath: /dev/termination-log
+      terminationMessagePolicy: File
+      volumeMounts:
+      - mountPath: /var/run/datadog
+        name: apmsocketpath
+      - mountPath: /app/featureFlags.config.json
+        name: feature-flags-config
+        subPath: featureFlags.config.json
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-7cz7m
+        readOnly: true
+    dnsPolicy: ClusterFirst
+    enableServiceLinks: true
+    initContainers:
+    - command:
+      - sh
+      - -c
+      - until nc -z backend 4000; do echo waiting for backend; sleep 2; done;
+      image: busybox:1.37.0
+      imagePullPolicy: IfNotPresent
+      name: wait-for-backend
+      resources: {}
+      terminationMessagePath: /dev/termination-log
+      terminationMessagePolicy: File
+      volumeMounts:
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-7cz7m
+        readOnly: true
+    nodeName: lima-rancher-desktop
+    preemptionPolicy: PreemptLowerPriority
+    priority: 0
+    restartPolicy: Always
+    schedulerName: default-scheduler
+    securityContext: {}
+    serviceAccount: default
+    serviceAccountName: default
+    terminationGracePeriodSeconds: 30
+    tolerations:
+    - effect: NoExecute
+      key: node.kubernetes.io/not-ready
+      operator: Exists
+      tolerationSeconds: 300
+    - effect: NoExecute
+      key: node.kubernetes.io/unreachable
+      operator: Exists
+      tolerationSeconds: 300
+    volumes:
+    - hostPath:
+        path: /var/run/datadog/
+        type: ""
+      name: apmsocketpath
+    - configMap:
+        defaultMode: 420
+        name: feature-flags-config
+      name: feature-flags-config
+    - name: kube-api-access-7cz7m
+      projected:
+        defaultMode: 420
+        sources:
+        - serviceAccountToken:
+            expirationSeconds: 3607
+            path: token
+        - configMap:
+            items:
+            - key: ca.crt
+              path: ca.crt
+            name: kube-root-ca.crt
+        - downwardAPI:
+            items:
+            - fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.namespace
+              path: namespace
+  status:
+    allocatedResources:
+      cpu: 100m
+      memory: 256Mi
+    conditions:
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T20:08:45Z"
+      observedGeneration: 1
+      status: "True"
+      type: PodReadyToStartContainers
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T20:08:45Z"
+      observedGeneration: 1
+      status: "True"
+      type: Initialized
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T20:09:25Z"
+      observedGeneration: 1
+      status: "True"
+      type: Ready
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T20:09:25Z"
+      observedGeneration: 1
+      status: "True"
+      type: ContainersReady
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T20:08:44Z"
+      observedGeneration: 1
+      status: "True"
+      type: PodScheduled
+    containerStatuses:
+    - allocatedResources:
+        cpu: 100m
+        memory: 256Mi
+      containerID: docker://ecc86a119fcd34b729b21b0d32c428a55c39678499c95124ef0aed5184003bd0
+      image: storedog-local/frontend:dev
+      imageID: docker-pullable://storedog-local/frontend@sha256:75759fb2aed672c4ca264cccae838addcc56bd6b29016e7f45f5d91b57c321d1
+      lastState: {}
+      name: frontend
+      ready: true
+      resources:
+        limits:
+          memory: 2Gi
+        requests:
+          cpu: 100m
+          memory: 256Mi
+      restartCount: 0
+      started: true
+      state:
+        running:
+          startedAt: "2026-12-10T20:08:45Z"
+      volumeMounts:
+      - mountPath: /var/run/datadog
+        name: apmsocketpath
+      - mountPath: /app/featureFlags.config.json
+        name: feature-flags-config
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-7cz7m
+        readOnly: true
+        recursiveReadOnly: Disabled
+    hostIP: 192.168.5.15
+    hostIPs:
+    - ip: 192.168.5.15
+    initContainerStatuses:
+    - containerID: docker://f77779e56f0c45f42a662121c1f5ad542383193220f54863983619b9fb357996
+      image: busybox:1.37
+      imageID: docker-pullable://busybox@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+      lastState: {}
+      name: wait-for-backend
+      ready: true
+      resources: {}
+      restartCount: 0
+      started: false
+      state:
+        terminated:
+          containerID: docker://f77779e56f0c45f42a662121c1f5ad542383193220f54863983619b9fb357996
+          exitCode: 0
+          finishedAt: "2026-12-10T20:08:45Z"
+          reason: Completed
+          startedAt: "2026-12-10T20:08:45Z"
+      volumeMounts:
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-7cz7m
+        readOnly: true
+        recursiveReadOnly: Disabled
+    observedGeneration: 1
+    phase: Running
+    podIP: 10.42.0.38
+    podIPs:
+    - ip: 10.42.0.38
+    qosClass: Burstable
+    resources:
+      limits:
+        memory: 2Gi
+      requests:
+        cpu: 79m
+        memory: 256Mi
+    startTime: "2026-12-10T20:08:44Z"
+- apiVersion: v1
+  kind: Pod
+  metadata:
+    annotations:
+      ad.datadoghq.com/postgres.checks: |
+        {
+          "postgres": {
+          "init_config": {},
+          "instances": [{"host":"%%host%%", "port":5432, "username":"datadog", "password":"datadog"}]
+          }
+        }
+      ad.datadoghq.com/postgres.logs: '[{"source": "postgresql", "auto_multi_line_detection":
+        true}]'
+    creationTimestamp: "2026-12-10T18:21:23Z"
+    generateName: postgres-
+    generation: 1
+    labels:
+      app: store-db
+      apps.kubernetes.io/pod-index: "0"
+      controller-revision-hash: postgres-7fbc6d7fc8
+      statefulset.kubernetes.io/pod-name: postgres-0
+      tags.datadoghq.com/service: store-db
+      tags.datadoghq.com/version: "15.0"
+      team: database
+    name: postgres-0
+    namespace: storedog
+    ownerReferences:
+    - apiVersion: apps/v1
+      blockOwnerDeletion: true
+      controller: true
+      kind: StatefulSet
+      name: postgres
+      uid: 2da27c8d-bc21-4c2c-a992-67264b9c28d8
+    resourceVersion: "1467"
+    uid: e8903118-65e1-4070-bee3-43f2cf1fc965
+  spec:
+    containers:
+    - env:
+      - name: POSTGRES_USER
+        valueFrom:
+          configMapKeyRef:
+            key: POSTGRES_USER
+            name: storedog-config
+      - name: POSTGRES_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            key: POSTGRES_PASSWORD
+            name: storedog-secrets
+      image: storedog-local/postgres:dev
+      imagePullPolicy: IfNotPresent
+      name: postgres
+      ports:
+      - containerPort: 5432
+        name: postgres
+        protocol: TCP
+      resources: {}
+      terminationMessagePath: /dev/termination-log
+      terminationMessagePolicy: File
+      volumeMounts:
+      - mountPath: /var/lib/postgresql/data
+        name: postgres-data
+      - mountPath: /var/log/pg_log
+        name: postgres-logs
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-kppn2
+        readOnly: true
+    dnsPolicy: ClusterFirst
+    enableServiceLinks: true
+    hostname: postgres-0
+    nodeName: lima-rancher-desktop
+    preemptionPolicy: PreemptLowerPriority
+    priority: 0
+    restartPolicy: Always
+    schedulerName: default-scheduler
+    securityContext: {}
+    serviceAccount: default
+    serviceAccountName: default
+    subdomain: postgres
+    terminationGracePeriodSeconds: 30
+    tolerations:
+    - effect: NoExecute
+      key: node.kubernetes.io/not-ready
+      operator: Exists
+      tolerationSeconds: 300
+    - effect: NoExecute
+      key: node.kubernetes.io/unreachable
+      operator: Exists
+      tolerationSeconds: 300
+    volumes:
+    - name: postgres-data
+      persistentVolumeClaim:
+        claimName: postgres-data-postgres-0
+    - name: postgres-logs
+      persistentVolumeClaim:
+        claimName: postgres-logs-postgres-0
+    - name: kube-api-access-kppn2
+      projected:
+        defaultMode: 420
+        sources:
+        - serviceAccountToken:
+            expirationSeconds: 3607
+            path: token
+        - configMap:
+            items:
+            - key: ca.crt
+              path: ca.crt
+            name: kube-root-ca.crt
+        - downwardAPI:
+            items:
+            - fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.namespace
+              path: namespace
+  status:
+    conditions:
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:21:29Z"
+      observedGeneration: 1
+      status: "True"
+      type: PodReadyToStartContainers
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:21:28Z"
+      observedGeneration: 1
+      status: "True"
+      type: Initialized
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:21:29Z"
+      observedGeneration: 1
+      status: "True"
+      type: Ready
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:21:29Z"
+      observedGeneration: 1
+      status: "True"
+      type: ContainersReady
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:21:28Z"
+      observedGeneration: 1
+      status: "True"
+      type: PodScheduled
+    containerStatuses:
+    - containerID: docker://b247a2f1e54105f5147f51a149fba36b56e348ef1b9b6cd66a9c23768c50af14
+      image: storedog-local/postgres:dev
+      imageID: docker-pullable://storedog-local/postgres@sha256:8d88367f44c1486f8de4c8cd9e946d48b7da1364aabaa0b458605577f26f8695
+      lastState: {}
+      name: postgres
+      ready: true
+      resources: {}
+      restartCount: 0
+      started: true
+      state:
+        running:
+          startedAt: "2026-12-10T18:21:29Z"
+      volumeMounts:
+      - mountPath: /var/lib/postgresql/data
+        name: postgres-data
+      - mountPath: /var/log/pg_log
+        name: postgres-logs
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-kppn2
+        readOnly: true
+        recursiveReadOnly: Disabled
+    hostIP: 192.168.5.15
+    hostIPs:
+    - ip: 192.168.5.15
+    observedGeneration: 1
+    phase: Running
+    podIP: 10.42.0.20
+    podIPs:
+    - ip: 10.42.0.20
+    qosClass: BestEffort
+    resources: {}
+    startTime: "2026-12-10T18:21:28Z"
+- apiVersion: v1
+  kind: Pod
+  metadata:
+    annotations:
+      ad.datadoghq.com/redis.checks: |
+        {
+          "redisdb": {
+          "init_config": {},
+          "instances": [{"host":"%%host%%", "port":6379}]
+          }
+        }
+      ad.datadoghq.com/redis.logs: '[{"source": "redis"}]'
+    creationTimestamp: "2026-12-10T18:21:23Z"
+    generateName: redis-
+    generation: 1
+    labels:
+      app: redis
+      apps.kubernetes.io/pod-index: "0"
+      controller-revision-hash: redis-946f8584
+      statefulset.kubernetes.io/pod-name: redis-0
+      tags.datadoghq.com/service: redis
+      tags.datadoghq.com/version: "6.2"
+      team: database
+    name: redis-0
+    namespace: storedog
+    ownerReferences:
+    - apiVersion: apps/v1
+      blockOwnerDeletion: true
+      controller: true
+      kind: StatefulSet
+      name: redis
+      uid: 4402724d-5d24-44b9-8f8e-9c29a4f4c595
+    resourceVersion: "1453"
+    uid: 504f1f82-db40-4b3f-9207-516eb0ffe410
+  spec:
+    containers:
+    - image: redis:6.2-alpine
+      imagePullPolicy: IfNotPresent
+      name: redis
+      ports:
+      - containerPort: 6379
+        name: redis
+        protocol: TCP
+      resources: {}
+      terminationMessagePath: /dev/termination-log
+      terminationMessagePolicy: File
+      volumeMounts:
+      - mountPath: /data
+        name: redis-data
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-gr7lh
+        readOnly: true
+    dnsPolicy: ClusterFirst
+    enableServiceLinks: true
+    hostname: redis-0
+    nodeName: lima-rancher-desktop
+    preemptionPolicy: PreemptLowerPriority
+    priority: 0
+    restartPolicy: Always
+    schedulerName: default-scheduler
+    securityContext: {}
+    serviceAccount: default
+    serviceAccountName: default
+    subdomain: redis
+    terminationGracePeriodSeconds: 30
+    tolerations:
+    - effect: NoExecute
+      key: node.kubernetes.io/not-ready
+      operator: Exists
+      tolerationSeconds: 300
+    - effect: NoExecute
+      key: node.kubernetes.io/unreachable
+      operator: Exists
+      tolerationSeconds: 300
+    volumes:
+    - name: redis-data
+      persistentVolumeClaim:
+        claimName: redis-data-redis-0
+    - name: kube-api-access-gr7lh
+      projected:
+        defaultMode: 420
+        sources:
+        - serviceAccountToken:
+            expirationSeconds: 3607
+            path: token
+        - configMap:
+            items:
+            - key: ca.crt
+              path: ca.crt
+            name: kube-root-ca.crt
+        - downwardAPI:
+            items:
+            - fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.namespace
+              path: namespace
+  status:
+    conditions:
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:21:28Z"
+      observedGeneration: 1
+      status: "True"
+      type: PodReadyToStartContainers
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:21:27Z"
+      observedGeneration: 1
+      status: "True"
+      type: Initialized
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:21:28Z"
+      observedGeneration: 1
+      status: "True"
+      type: Ready
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:21:28Z"
+      observedGeneration: 1
+      status: "True"
+      type: ContainersReady
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:21:27Z"
+      observedGeneration: 1
+      status: "True"
+      type: PodScheduled
+    containerStatuses:
+    - containerID: docker://8318d820b9b62770ca5ea8a145df861996796b17a31883352f4dd9785bedf426
+      image: redis:6.2-alpine
+      imageID: docker-pullable://redis@sha256:3f9c6e23ed6bea3b41d0ef709fc164c1a0b7c00d5a21a60e0e9c33ada5496881
+      lastState: {}
+      name: redis
+      ready: true
+      resources: {}
+      restartCount: 0
+      started: true
+      state:
+        running:
+          startedAt: "2026-12-10T18:21:28Z"
+      volumeMounts:
+      - mountPath: /data
+        name: redis-data
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-gr7lh
+        readOnly: true
+        recursiveReadOnly: Disabled
+    hostIP: 192.168.5.15
+    hostIPs:
+    - ip: 192.168.5.15
+    observedGeneration: 1
+    phase: Running
+    podIP: 10.42.0.19
+    podIPs:
+    - ip: 10.42.0.19
+    qosClass: BestEffort
+    resources: {}
+    startTime: "2026-12-10T18:21:27Z"
+- apiVersion: v1
+  kind: Pod
+  metadata:
+    annotations:
+      ad.datadoghq.com/service-proxy.checks: |
+        {
+          "nginx": {
+            "init_config": {},
+            "instances": [{"nginx_status_url": "http://%%host%%:81/nginx_status/"}]
+          }
+        }
+      ad.datadoghq.com/service-proxy.logs: '[{"source": "nginx"}]'
+    creationTimestamp: "2026-12-10T18:28:41Z"
+    generateName: service-proxy-5c8b6f558f-
+    generation: 1
+    labels:
+      app: service-proxy
+      pod-template-hash: 5c8b6f558f
+      tags.datadoghq.com/service: service-proxy
+      tags.datadoghq.com/version: 1.28.0
+      team: edge
+    name: service-proxy-5c8b6f558f-pf6bw
+    namespace: storedog
+    ownerReferences:
+    - apiVersion: apps/v1
+      blockOwnerDeletion: true
+      controller: true
+      kind: ReplicaSet
+      name: service-proxy-5c8b6f558f
+      uid: 4da738cc-e2a9-4792-8378-04bd62685178
+    resourceVersion: "1859"
+    uid: 016c47f7-7208-40b4-8e43-c7b5cf11dbbd
+  spec:
+    containers:
+    - env:
+      - name: NGINX_RESOLVER
+        value: kube-dns.kube-system.svc.cluster.local
+      - name: ENABLE_SSL
+        value: "false"
+      - name: DD_ENV
+        valueFrom:
+          configMapKeyRef:
+            key: DD_ENV
+            name: storedog-config
+      - name: DD_SERVICE
+        value: service-proxy
+      - name: DD_VERSION
+        value: 1.28.0
+      - name: DD_TRACE_AGENT_URL
+        value: unix:///var/run/datadog/apm.socket
+      image: storedog-local/nginx:dev
+      imagePullPolicy: IfNotPresent
+      name: service-proxy
+      ports:
+      - containerPort: 80
+        protocol: TCP
+      - containerPort: 443
+        protocol: TCP
+      resources:
+        limits:
+          cpu: 200m
+          memory: 256Mi
+        requests:
+          cpu: 100m
+          memory: 128Mi
+      terminationMessagePath: /dev/termination-log
+      terminationMessagePolicy: File
+      volumeMounts:
+      - mountPath: /var/run/datadog
+        name: apmsocketpath
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-sbmgx
+        readOnly: true
+    dnsPolicy: ClusterFirst
+    enableServiceLinks: true
+    nodeName: lima-rancher-desktop
+    preemptionPolicy: PreemptLowerPriority
+    priority: 0
+    restartPolicy: Always
+    schedulerName: default-scheduler
+    securityContext: {}
+    serviceAccount: default
+    serviceAccountName: default
+    terminationGracePeriodSeconds: 30
+    tolerations:
+    - effect: NoExecute
+      key: node.kubernetes.io/not-ready
+      operator: Exists
+      tolerationSeconds: 300
+    - effect: NoExecute
+      key: node.kubernetes.io/unreachable
+      operator: Exists
+      tolerationSeconds: 300
+    volumes:
+    - hostPath:
+        path: /var/run/datadog/
+        type: ""
+      name: apmsocketpath
+    - name: kube-api-access-sbmgx
+      projected:
+        defaultMode: 420
+        sources:
+        - serviceAccountToken:
+            expirationSeconds: 3607
+            path: token
+        - configMap:
+            items:
+            - key: ca.crt
+              path: ca.crt
+            name: kube-root-ca.crt
+        - downwardAPI:
+            items:
+            - fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.namespace
+              path: namespace
+  status:
+    allocatedResources:
+      cpu: 100m
+      memory: 128Mi
+    conditions:
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:28:41Z"
+      observedGeneration: 1
+      status: "True"
+      type: PodReadyToStartContainers
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:28:41Z"
+      observedGeneration: 1
+      status: "True"
+      type: Initialized
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:28:42Z"
+      observedGeneration: 1
+      status: "True"
+      type: Ready
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:28:42Z"
+      observedGeneration: 1
+      status: "True"
+      type: ContainersReady
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:28:41Z"
+      observedGeneration: 1
+      status: "True"
+      type: PodScheduled
+    containerStatuses:
+    - allocatedResources:
+        cpu: 100m
+        memory: 128Mi
+      containerID: docker://1aa81743ac942c2d5f6f100c8c6a4afed65d9bdb357466622c0ea526b40ca0e4
+      image: storedog-local/nginx:dev
+      imageID: docker-pullable://storedog-local/nginx@sha256:6010ed4c4751baa8f0911583a2a836f9cd30ea734a205423b57f2650b1f8dc21
+      lastState: {}
+      name: service-proxy
+      ready: true
+      resources:
+        limits:
+          cpu: 200m
+          memory: 256Mi
+        requests:
+          cpu: 100m
+          memory: 128Mi
+      restartCount: 0
+      started: true
+      state:
+        running:
+          startedAt: "2026-12-10T18:28:42Z"
+      volumeMounts:
+      - mountPath: /var/run/datadog
+        name: apmsocketpath
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-sbmgx
+        readOnly: true
+        recursiveReadOnly: Disabled
+    hostIP: 192.168.5.15
+    hostIPs:
+    - ip: 192.168.5.15
+    observedGeneration: 1
+    phase: Running
+    podIP: 10.42.0.21
+    podIPs:
+    - ip: 10.42.0.21
+    qosClass: Burstable
+    resources:
+      limits:
+        cpu: 200m
+        memory: 256Mi
+      requests:
+        cpu: 79m
+        memory: 128Mi
+    startTime: "2026-12-10T18:28:41Z"
+- apiVersion: v1
+  kind: Pod
+  metadata:
+    annotations:
+      ad.datadoghq.com/worker.logs: '[{"source": "ruby", "auto_multi_line_detection":
+        true}]'
+    creationTimestamp: "2026-12-10T18:21:23Z"
+    generateName: worker-795fdd46cf-
+    generation: 1
+    labels:
+      app: store-worker
+      pod-template-hash: 795fdd46cf
+      team: backend
+    name: worker-795fdd46cf-nfxvz
+    namespace: storedog
+    ownerReferences:
+    - apiVersion: apps/v1
+      blockOwnerDeletion: true
+      controller: true
+      kind: ReplicaSet
+      name: worker-795fdd46cf
+      uid: 0a215ee9-0f72-46f9-9973-e56a35916f17
+    resourceVersion: "1545"
+    uid: b7f61165-de6b-430b-b250-ce402fe05110
+  spec:
+    containers:
+    - command:
+      - bundle
+      - exec
+      - sidekiq
+      - -C
+      - config/sidekiq.yml
+      env:
+      - name: WORKER
+        value: "true"
+      - name: REDIS_URL
+        valueFrom:
+          configMapKeyRef:
+            key: REDIS_URL
+            name: storedog-config
+      - name: DB_HOST
+        valueFrom:
+          configMapKeyRef:
+            key: DB_HOST
+            name: storedog-config
+      - name: DB_PORT
+        valueFrom:
+          configMapKeyRef:
+            key: DB_PORT
+            name: storedog-config
+      - name: POSTGRES_USER
+        valueFrom:
+          configMapKeyRef:
+            key: POSTGRES_USER
+            name: storedog-config
+      - name: POSTGRES_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            key: POSTGRES_PASSWORD
+            name: storedog-secrets
+      - name: DB_POOL
+        valueFrom:
+          configMapKeyRef:
+            key: DB_POOL
+            name: storedog-config
+      - name: MAX_THREADS
+        valueFrom:
+          configMapKeyRef:
+            key: MAX_THREADS
+            name: storedog-config
+      - name: DD_ENV
+        valueFrom:
+          configMapKeyRef:
+            key: DD_ENV
+            name: storedog-config
+      - name: DD_SERVICE
+        value: store-worker
+      - name: DD_VERSION
+        value: 1.0.0
+      - name: DD_RUNTIME_METRICS_ENABLED
+        value: "true"
+      - name: DD_PROFILING_ENABLED
+        value: "true"
+      - name: DD_PROFILING_ALLOCATION_ENABLED
+        value: "true"
+      - name: DD_PROFILING_TIMELINE_ENABLED
+        value: "true"
+      image: storedog-local/backend:dev
+      imagePullPolicy: IfNotPresent
+      name: worker
+      resources:
+        limits:
+          cpu: "1"
+          memory: 2Gi
+        requests:
+          cpu: 250m
+          memory: 512Mi
+      terminationMessagePath: /dev/termination-log
+      terminationMessagePolicy: File
+      volumeMounts:
+      - mountPath: /var/run/datadog
+        name: apmsocketpath
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-fj2kn
+        readOnly: true
+    dnsPolicy: ClusterFirst
+    enableServiceLinks: true
+    initContainers:
+    - command:
+      - sh
+      - -c
+      - until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done;
+      image: busybox:1.37.0
+      imagePullPolicy: IfNotPresent
+      name: wait-for-db
+      resources: {}
+      terminationMessagePath: /dev/termination-log
+      terminationMessagePolicy: File
+      volumeMounts:
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-fj2kn
+        readOnly: true
+    nodeName: lima-rancher-desktop
+    preemptionPolicy: PreemptLowerPriority
+    priority: 0
+    restartPolicy: Always
+    schedulerName: default-scheduler
+    securityContext: {}
+    serviceAccount: default
+    serviceAccountName: default
+    terminationGracePeriodSeconds: 30
+    tolerations:
+    - effect: NoExecute
+      key: node.kubernetes.io/not-ready
+      operator: Exists
+      tolerationSeconds: 300
+    - effect: NoExecute
+      key: node.kubernetes.io/unreachable
+      operator: Exists
+      tolerationSeconds: 300
+    volumes:
+    - hostPath:
+        path: /var/run/datadog/
+        type: ""
+      name: apmsocketpath
+    - name: kube-api-access-fj2kn
+      projected:
+        defaultMode: 420
+        sources:
+        - serviceAccountToken:
+            expirationSeconds: 3607
+            path: token
+        - configMap:
+            items:
+            - key: ca.crt
+              path: ca.crt
+            name: kube-root-ca.crt
+        - downwardAPI:
+            items:
+            - fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.namespace
+              path: namespace
+  status:
+    allocatedResources:
+      cpu: 250m
+      memory: 512Mi
+    conditions:
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:21:24Z"
+      observedGeneration: 1
+      status: "True"
+      type: PodReadyToStartContainers
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:21:34Z"
+      observedGeneration: 1
+      status: "True"
+      type: Initialized
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:21:34Z"
+      observedGeneration: 1
+      status: "True"
+      type: Ready
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:21:34Z"
+      observedGeneration: 1
+      status: "True"
+      type: ContainersReady
+    - lastProbeTime: null
+      lastTransitionTime: "2026-12-10T18:21:23Z"
+      observedGeneration: 1
+      status: "True"
+      type: PodScheduled
+    containerStatuses:
+    - allocatedResources:
+        cpu: 250m
+        memory: 512Mi
+      containerID: docker://9a2265d2a5a3167fe9e0c117ece24dcfdaa4a5928cd6a2edf9b52ee1515587ef
+      image: storedog-local/backend:dev
+      imageID: docker-pullable://storedog-local/backend@sha256:424e4fedbf99889cd831bc9c42a1e49154280429b5991c231424dcc4a32e7a80
+      lastState: {}
+      name: worker
+      ready: true
+      resources:
+        limits:
+          cpu: "1"
+          memory: 2Gi
+        requests:
+          cpu: 250m
+          memory: 512Mi
+      restartCount: 0
+      started: true
+      state:
+        running:
+          startedAt: "2026-12-10T18:21:34Z"
+      volumeMounts:
+      - mountPath: /var/run/datadog
+        name: apmsocketpath
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-fj2kn
+        readOnly: true
+        recursiveReadOnly: Disabled
+    hostIP: 192.168.5.15
+    hostIPs:
+    - ip: 192.168.5.15
+    initContainerStatuses:
+    - containerID: docker://e44d00f2fafe294e4e63038142c6b15cf21036a993f10c90c8ce84c3fef6e972
+      image: busybox:1.37
+      imageID: docker-pullable://busybox@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+      lastState: {}
+      name: wait-for-db
+      ready: true
+      resources: {}
+      restartCount: 0
+      started: false
+      state:
+        terminated:
+          containerID: docker://e44d00f2fafe294e4e63038142c6b15cf21036a993f10c90c8ce84c3fef6e972
+          exitCode: 0
+          finishedAt: "2026-12-10T18:21:33Z"
+          reason: Completed
+          startedAt: "2026-12-10T18:21:24Z"
+      volumeMounts:
+      - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        name: kube-api-access-fj2kn
+        readOnly: true
+        recursiveReadOnly: Disabled
+    observedGeneration: 1
+    phase: Running
+    podIP: 10.42.0.15
+    podIPs:
+    - ip: 10.42.0.15
+    qosClass: Burstable
+    resources:
+      limits:
+        cpu: "1"
+        memory: 2Gi
+      requests:
+        cpu: 232m
+        memory: 512Mi
+    startTime: "2026-12-10T18:21:23Z"
+kind: List
+metadata:
+  resourceVersion: ""

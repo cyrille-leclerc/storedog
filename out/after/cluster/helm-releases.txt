@@ -1,0 +1,4 @@
+NAME                    	NAMESPACE                    	REVISION	UPDATED                             	STATUS  	CHART                          	APP VERSION
+cert-manager            	cert-manager                 	1       	2026-12-10 21:04:44.565665 +0100 CET	deployed	cert-manager-v1.21.3           	v1.21.3    
+datadog-operator        	default                      	1       	2026-12-10 19:16:45.766523 +0100 CET	deployed	datadog-operator-2.33.0        	1.32.0     
+opentelemetry-kube-stack	opentelemetry-operator-system	1       	2026-12-10 21:05:12.694843 +0100 CET	deployed	opentelemetry-kube-stack-0.29.0	0.162.0    
