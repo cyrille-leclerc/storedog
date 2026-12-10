@@ -11,6 +11,8 @@ on the branch `ddot-migration-dry-run` of this repository. Step 4 then rolled th
 - Option chosen: C-14 level 1 "for APM only": a standalone daemon DDOT Collector (OpenTelemetry Kube Stack chart 0.29.0),
   with the Datadog Agent keeping the logs, the infrastructure metrics, and the middleware checks
 
+Findings about the skill and the guide, for the team: [`skill-findings.md`](skill-findings.md).
+
 ## Folder map
 
 | Path | Content |
