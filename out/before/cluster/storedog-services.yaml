@@ -1,0 +1,205 @@
+apiVersion: v1
+items:
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+    creationTimestamp: "2026-12-10T18:21:23Z"
+    name: ads
+    namespace: storedog
+    resourceVersion: "1222"
+    uid: d651b1ef-2090-41d4-9674-125122512f92
+  spec:
+    clusterIP: 10.43.60.223
+    clusterIPs:
+    - 10.43.60.223
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: http
+      port: 3030
+      protocol: TCP
+      targetPort: 3030
+    selector:
+      app: store-ads
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+    creationTimestamp: "2026-12-10T18:21:23Z"
+    name: backend
+    namespace: storedog
+    resourceVersion: "1231"
+    uid: 9af32bd4-d67a-4640-9a49-774963e5a6c4
+  spec:
+    clusterIP: 10.43.44.26
+    clusterIPs:
+    - 10.43.44.26
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: http
+      port: 4000
+      protocol: TCP
+      targetPort: 4000
+    selector:
+      app: store-backend
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+    creationTimestamp: "2026-12-10T18:21:23Z"
+    name: discounts
+    namespace: storedog
+    resourceVersion: "1256"
+    uid: 1db859ac-469d-4ce0-bfa3-3bece55a1c5b
+  spec:
+    clusterIP: 10.43.186.229
+    clusterIPs:
+    - 10.43.186.229
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: http
+      port: 2814
+      protocol: TCP
+      targetPort: 2814
+    selector:
+      app: store-discounts
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+    creationTimestamp: "2026-12-10T18:21:23Z"
+    name: frontend
+    namespace: storedog
+    resourceVersion: "1273"
+    uid: c2e9a127-bf2e-41e8-be40-14f4138d3326
+  spec:
+    clusterIP: 10.43.17.109
+    clusterIPs:
+    - 10.43.17.109
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: http
+      port: 3000
+      protocol: TCP
+      targetPort: 3000
+    selector:
+      app: store-frontend-api
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+    creationTimestamp: "2026-12-10T18:21:23Z"
+    name: postgres
+    namespace: storedog
+    resourceVersion: "1319"
+    uid: 0c2ab5aa-af70-42b0-8850-e767e3736a6d
+  spec:
+    clusterIP: None
+    clusterIPs:
+    - None
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: postgres
+      port: 5432
+      protocol: TCP
+      targetPort: 5432
+    selector:
+      app: store-db
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+    creationTimestamp: "2026-12-10T18:21:23Z"
+    name: redis
+    namespace: storedog
+    resourceVersion: "1344"
+    uid: 7bb9e885-119b-4e65-8035-fa5087e21863
+  spec:
+    clusterIP: None
+    clusterIPs:
+    - None
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: redis
+      port: 6379
+      protocol: TCP
+      targetPort: 6379
+    selector:
+      app: redis
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+    creationTimestamp: "2026-12-10T18:21:23Z"
+    name: service-proxy
+    namespace: storedog
+    resourceVersion: "1290"
+    uid: 28bcd1bf-51c8-43dd-962c-2a7b48b070ba
+  spec:
+    clusterIP: 10.43.170.230
+    clusterIPs:
+    - 10.43.170.230
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: http
+      port: 80
+      protocol: TCP
+      targetPort: 80
+    - name: https
+      port: 443
+      protocol: TCP
+      targetPort: 443
+    selector:
+      app: service-proxy
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+kind: List
+metadata:
+  resourceVersion: ""

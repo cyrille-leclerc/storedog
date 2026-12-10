@@ -1,0 +1,116 @@
+affinity: {}
+apiKey: null
+apiKeyExistingSecret: null
+appKey: null
+appKeyExistingSecret: null
+clusterName: null
+clusterRole:
+  allowCreatePodsExec: false
+  allowReadAllResources: false
+  kubeletFineGrainedAuthorization: false
+collectOperatorMetrics: true
+containerSecurityContext: {}
+datadogAgent:
+  enabled: true
+datadogAgentInternal:
+  enabled: true
+datadogAgentProfile:
+  enabled: false
+datadogBYOCCluster:
+  enabled: false
+datadogCRDs:
+  crds:
+    annotations: {}
+    datadogAgentInternals: true
+    datadogAgentProfiles: false
+    datadogAgents: true
+    datadogBYOCClusters: false
+    datadogCSIDrivers: true
+    datadogDashboards: false
+    datadogGenericResources: false
+    datadogInstrumentations: true
+    datadogMetrics: true
+    datadogMonitors: true
+    datadogObservabilityPipelinesWorkers: false
+    datadogPodAutoscalerClusterProfiles: true
+    datadogPodAutoscalers: true
+    datadogSLOs: false
+  fullnameOverride: ""
+  global: {}
+  keepCrds: null
+  nameOverride: ""
+datadogCSIDriver:
+  enabled: true
+datadogDashboard:
+  enabled: false
+datadogGenericResource:
+  enabled: false
+datadogMonitor:
+  enabled: false
+datadogSLO:
+  enabled: false
+dd_url: null
+defaultDataPlaneEnabled:
+  linux: true
+deployment:
+  annotations: {}
+dnsConfig: {}
+env: []
+fullnameOverride: ""
+image:
+  doNotCheckTag: false
+  pullPolicy: IfNotPresent
+  repository: registry.datadoghq.com/operator
+  tag: 1.32.0
+imagePullSecrets: []
+installCRDs: true
+introspection:
+  enabled: false
+livenessProbe:
+  initialDelaySeconds: 15
+  periodSeconds: 10
+logLevel: info
+maximumGoroutines: null
+metricsPort: 8383
+nameOverride: ""
+nodeSelector:
+  kubernetes.io/os: linux
+operatorMetricsEnabled: "true"
+podAnnotations: {}
+podLabels: {}
+previewFleetRollouts: false
+priorityClassName: null
+rbac:
+  create: true
+remoteConfiguration:
+  enabled: false
+replicaCount: 1
+resources: {}
+secretBackend:
+  arguments: ""
+  command: ""
+  refreshInterval: null
+serviceAccount:
+  annotations: {}
+  automountServiceAccountToken: true
+  create: true
+  name: null
+site: null
+supportExtendedDaemonset: "false"
+tolerations: []
+untaintController:
+  enabled: false
+  eventsEnabled: false
+  schedulingTimeout: ""
+  timeout: ""
+  timeoutPolicy: ""
+  waitForCSIDriver: false
+volumeMounts: []
+volumes: []
+watchNamespaces: []
+watchNamespacesAgent: []
+watchNamespacesAgentProfile: []
+watchNamespacesDashboard: []
+watchNamespacesGenericResource: []
+watchNamespacesMonitor: []
+watchNamespacesSLO: []
