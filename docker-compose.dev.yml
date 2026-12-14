@@ -38,8 +38,10 @@ services:
       # The DDOT Collector ignores the hostname setting of the datadog exporter, and uses DD_HOSTNAME: the same host
       # as the Datadog Agent, so that the traces correlate with the host metrics of the Datadog Agent
       - DD_HOSTNAME=${DD_HOSTNAME-development-host}
-      # Components that the DDOT Collector adds at startup: only its debug endpoints. Without the variable, it adds
-      # all of them, including a prometheus receiver of its internal metrics, which config.yaml already exports
+      # Components that the DDOT Collector's converter adds at startup: only the pprof and zpages debug extensions,
+      # plus the dogtel extension, which it always adds in standalone mode. Without the variable, it also adds a
+      # prometheus receiver of the internal metrics, which config.yaml already exports, and the cumulative_to_delta
+      # and infraattributes processors (C-14 of the DDOT migration guide)
       - DD_OTELCOLLECTOR_CONVERTER_FEATURES=pprof,zpages
       - OTEL_COLLECTOR_DEBUG_VERBOSITY=${OTEL_COLLECTOR_DEBUG_VERBOSITY:-basic}
     volumes:
