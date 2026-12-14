@@ -1,0 +1,29 @@
+# storedog-frontend-1
+image: ghcr.io/datadog/storedog/frontend:latest
+image id: sha256:c729c30463f6ba69bf94e7652307be645f4447a4a292dc0ea46ed9e333b84fc0
+entrypoint: ["docker-entrypoint.sh"]
+command: ["bash","-c","wait-for-it backend:4000 -- npm run dev"]
+
+## Environment (DD_*, OTEL_*, and the language loaders), secrets redacted
+DD_AGENT_HOST=dd-agent
+DD_ENV=development
+DD_GIT_COMMIT_SHA=cc8ec6d189f062fc81389e4e0d31486ac47a5670
+DD_GIT_REPOSITORY_URL=https://github.com/DataDog/storedog
+DD_LOGS_INJECTION=true
+DD_LOGS_OTEL_ENABLED=false
+DD_METRICS_OTEL_ENABLED=true
+DD_PROFILING_ALLOCATION_ENABLED=true
+DD_PROFILING_ENABLED=true
+DD_PROFILING_TIMELINE_ENABLED=true
+DD_RUNTIME_METRICS_ENABLED=true
+DD_SERVICE=store-frontend-api
+DD_TRACE_OTEL_ENABLED=true
+DD_TRACE_OTEL_SEMANTICS_ENABLED=true
+DD_VERSION=1.0.0
+OTEL_EXPORTER_OTLP_ENDPOINT=http://ddot-collector:4318
+OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta
+OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=development,service.version=1.0.0
+OTEL_SEMCONV_STABILITY_OPT_IN=http,database,rpc,messaging
+OTEL_SERVICE_NAME=store-frontend-api
+OTEL_TRACES_EXPORTER=otlp
+OTEL_TRACES_SPAN_METRICS_ENABLED=false

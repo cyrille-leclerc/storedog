@@ -1,0 +1,17 @@
+# storedog-ddot-collector-1
+image: datadog/ddot-collector:7.86.0
+image id: sha256:30b33d2b616e27e774fed38c1432b4b212d119403e0def46dd779f1185eeae12
+entrypoint: ["otel-agent"]
+command: ["--config=/etc/otelcol/config.yaml"]
+
+## Environment (DD_*, OTEL_*, and the language loaders), secrets redacted
+DD_API_KEY=<redacted>
+DD_ENV=development
+DD_GIT_COMMIT_SHA=175b2cacaa43b91350033a586838bbf7a213d77a
+DD_GIT_REPOSITORY_URL=https://github.com/DataDog/datadog-agent
+DD_HOSTNAME=development-host
+DD_OTELCOLLECTOR_CONVERTER_FEATURES=pprof,zpages
+DD_OTELCOLLECTOR_ENABLED=true
+DD_OTEL_STANDALONE=true
+DD_SITE=datadoghq.eu
+OTEL_COLLECTOR_DEBUG_VERBOSITY=basic

@@ -1,0 +1,22 @@
+Tracer Configurations:
+    Tracer enabled: True
+    Application Security enabled: False
+    Remote Configuration enabled: True
+    IAST enabled (experimental): False
+    Debug logging: False
+    Writing traces to: http://dd-agent:8126
+    Agent error: None
+    Log injection enabled: True
+    Health metrics enabled: False
+    Priority sampling enabled: None
+    Partial flushing enabled: True
+    Partial flush minimum number of spans: 300
+    WAF timeout: 5.0 msecs
+    Tagging:
+    DD Service: store-discounts
+    DD Env: development
+    DD Version: 1.0.0
+    Global Tags: env:development
+    Tracer Tags: env:development
+
+Summary

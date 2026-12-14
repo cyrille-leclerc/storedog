@@ -1,0 +1,20 @@
+# storedog-dd-agent-1
+image: registry.datadoghq.com/agent:latest
+image id: sha256:a5f6622e5414351d36e23ee42ec9ffec40903c6425425e438bfac0d4986bd94b
+entrypoint: null
+command: ["/bin/entrypoint.sh"]
+
+## Environment (DD_*, OTEL_*, and the language loaders), secrets redacted
+DD_API_KEY=<redacted>
+DD_CLOUD_PROVIDER_METADATA=[]
+DD_CONTAINER_EXCLUDE=image:agent name:puppeteer
+DD_DOGSTATSD_NON_LOCAL_TRAFFIC=true
+DD_ENV=development
+DD_GIT_COMMIT_SHA=87ca07359237797fd1f48b65d08fc5a5be9c9cbf
+DD_GIT_REPOSITORY_URL=https://github.com/DataDog/datadog-agent
+DD_HOSTNAME=development-host
+DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL=true
+DD_LOGS_ENABLED=true
+DD_SECRET_BACKEND_COMMAND_ALLOW_GROUP_EXEC_PERM=<redacted>
+DD_SITE=datadoghq.eu
+JAVA_TOOL_OPTIONS=
