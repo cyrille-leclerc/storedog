@@ -1,6 +1,6 @@
-# Configuration of the DDOT Collector of docker-compose.ddot.yml. It receives the OTLP traces, metrics, and logs of
-# the services that use the DDOT SDKs, and exports them to Datadog. Adapted for Docker Compose from the daemon
-# Collector of the DDOT reference configuration:
+# Configuration of the ddot-collector service of docker-compose.yml and docker-compose.dev.yml. It receives the OTLP
+# traces, metrics, and logs of the services that use the DDOT SDKs, and exports them to Datadog. Adapted for Docker
+# Compose from the daemon Collector of the DDOT reference configuration:
 # https://github.com/DataDog/opentelemetry-examples/tree/main/guides/kubernetes/configuration/opentelemetry-kube-stack/ddot
 # The Datadog Agent of docker-compose.yml keeps collecting the container logs, the container and host metrics, and
 # the PostgreSQL, Redis, and NGINX checks.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Dumps the effective configuration of the running Storedog containers to out/, to review the DDOT migration of
-# docker-compose.ddot.yml: environment variables, SDK startup configuration, DDOT Collector configuration, and the
+# docker-compose.yml: environment variables, SDK startup configuration, DDOT Collector configuration, and the
 # rendered Compose configuration.
 #
 #   scripts/ddot-dump-effective-config.sh [compose project name, default: storedog]
@@ -23,7 +23,7 @@ redact() {
 placeholder_env="$(mktemp)"
 trap 'rm -f "$placeholder_env"' EXIT
 printf 'DD_API_KEY=<redacted>\nDD_SITE=datadoghq.eu\nDD_ENV=development\nDD_HOSTNAME=development-host\nENABLE_SSL=false\n' > "$placeholder_env"
-docker compose --env-file "$placeholder_env" -f docker-compose.yml -f docker-compose.ddot.yml config \
+docker compose --env-file "$placeholder_env" -f docker-compose.yml config \
   | sed -E 's/^( *[A-Za-z0-9_]*(KEY|TOKEN|PASSWORD|SECRET)[A-Za-z0-9_]*): .*/\1: <redacted>/' \
   > "$OUT/docker-compose.rendered.yml"
 

@@ -20,12 +20,35 @@ services:
       - /proc/:/host/proc/:ro
       - /sys/fs/cgroup/:/host/sys/fs/cgroup:ro
       - postgres_logs:/var/log/pg_log:ro
+  # DDOT Collector: receives the OTLP telemetry of the DDOT SDKs of ads, discounts, and frontend, and exports it to
+  # Datadog. The Datadog Agent keeps the container logs, the DogStatsD metrics, the profiles, the checks, and the
+  # traces of backend, worker, and service-proxy, which stay on the Datadog SDK.
+  ddot-collector:
+    image: datadog/ddot-collector:${DDOT_COLLECTOR_VERSION:-7.86.0}
+    command: ["--config=/etc/otelcol/config.yaml"]
+    restart: always
+    environment:
+      - DD_API_KEY=${DD_API_KEY}
+      - DD_SITE=${DD_SITE:-datadoghq.com}
+      - DD_ENV=${DD_ENV:-production}
+      # The DDOT Collector ignores the hostname setting of the datadog exporter, and uses DD_HOSTNAME: the same host
+      # as the Datadog Agent, so that the traces correlate with the host metrics of the Datadog Agent
+      - DD_HOSTNAME=${DD_HOSTNAME:-production-host}
+      # Components that the DDOT Collector adds at startup: only its debug endpoints. Without the variable, it adds
+      # all of them, including a prometheus receiver of its internal metrics, which config.yaml already exports
+      - DD_OTELCOLLECTOR_CONVERTER_FEATURES=pprof,zpages
+      - OTEL_COLLECTOR_DEBUG_VERBOSITY=${OTEL_COLLECTOR_DEBUG_VERBOSITY:-basic}
+    volumes:
+      - ./services/ddot-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    networks:
+      - storedog-network
   frontend:
     image: ghcr.io/datadog/storedog/frontend:${STOREDOG_IMAGE_VERSION:-latest}
     command: bash -c "wait-for-it backend:4000 -- ${FRONTEND_COMMAND:-npm run prod}"
     depends_on:
       - worker
       - dd-agent
+      - ddot-collector
       - backend
     networks:
       - storedog-network
@@ -38,6 +61,21 @@ services:
       - DD_PROFILING_ENABLED=true
       - DD_PROFILING_TIMELINE_ENABLED=true
       - DD_PROFILING_ALLOCATION_ENABLED=true
+      # DDOT SDK: Datadog's version of the OpenTelemetry SDK, which exports OTLP to the DDOT Collector. Rule IDs, such
+      # as S-01, refer to the DDOT migration guide: https://github.com/DataDog/opentelemetry-examples/blob/main/guides/kubernetes/configuration/opentelemetry-kube-stack/ddot/ADAPT-EXISTING-CONFIG.md
+      # Service identity, from the same values as DD_SERVICE, DD_ENV, and DD_VERSION above
+      - OTEL_SERVICE_NAME=store-frontend-api
+      - OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=${DD_ENV:-production},service.version=${NEXT_PUBLIC_DD_VERSION_FRONTEND:-1.0.0}
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://ddot-collector:4318
+      - OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta # S-04
+      - OTEL_SEMCONV_STABILITY_OPT_IN=http,database,rpc,messaging # S-05
+      - OTEL_TRACES_EXPORTER=otlp # S-01
+      - DD_TRACE_OTEL_ENABLED=true
+      - DD_METRICS_OTEL_ENABLED=true
+      - DD_TRACE_OTEL_SEMANTICS_ENABLED=true
+      - DD_LOGS_INJECTION=true # trace and span IDs in the logs that the Datadog Agent tails (S-10)
+      - OTEL_TRACES_SPAN_METRICS_ENABLED=false # the DDOT Collector computes the trace metrics (C-02)
+      - DD_LOGS_OTEL_ENABLED=false # true would turn off log injection in dd-trace (S-10)
       - NEXT_PUBLIC_DD_APPLICATION_ID=${NEXT_PUBLIC_DD_APPLICATION_ID:-DD_APPLICATION_ID-not-set}
       - NEXT_PUBLIC_DD_CLIENT_TOKEN=${NEXT_PUBLIC_DD_CLIENT_TOKEN:-DD_CLIENT_TOKEN-not-set}
       - NEXT_PUBLIC_DD_SITE=${NEXT_PUBLIC_DD_SITE:-datadoghq.com}
@@ -103,6 +141,8 @@ services:
         condition: service_healthy
       dd-agent:
         condition: service_started
+      ddot-collector:
+        condition: service_started
     environment:
       - DD_AGENT_HOST=dd-agent
       - DD_ENV=${DD_ENV:-production}
@@ -112,6 +152,24 @@ services:
       - DD_PROFILING_ENABLED=true
       - DD_PROFILING_TIMELINE_ENABLED=true
       - DD_PROFILING_ALLOCATION_ENABLED=true
+      # DDOT SDK: Datadog's version of the OpenTelemetry SDK, which exports OTLP to the DDOT Collector. Rule IDs, such
+      # as S-01, refer to the DDOT migration guide: https://github.com/DataDog/opentelemetry-examples/blob/main/guides/kubernetes/configuration/opentelemetry-kube-stack/ddot/ADAPT-EXISTING-CONFIG.md
+      # Service identity, from the same values as DD_SERVICE, DD_ENV, and DD_VERSION above
+      - OTEL_SERVICE_NAME=store-discounts
+      - OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=${DD_ENV:-production},service.version=${DD_VERSION_DISCOUNTS:-1.0.0}
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://ddot-collector:4318
+      - OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta # S-04
+      - OTEL_SEMCONV_STABILITY_OPT_IN=http,database,rpc,messaging # S-05
+      - OTEL_TRACES_EXPORTER=otlp # S-01
+      - DD_TRACE_OTEL_ENABLED=true
+      - DD_METRICS_OTEL_ENABLED=true
+      - DD_TRACE_OTEL_SEMANTICS_ENABLED=true
+      - DD_LOGS_INJECTION=true # trace and span IDs in the logs that the Datadog Agent tails (S-10)
+      - OTEL_TRACES_SPAN_METRICS_ENABLED=false # the DDOT Collector computes the trace metrics (C-02)
+      - DD_LOGS_OTEL_ENABLED=false # true would also export the logging module's records, which the Datadog Agent tails (S-10)
+      # Workaround: ddtrace 4.17.2 exports metrics and logs over grpc by default, which fails silently against port
+      # 4318 (S-03). Remove once ddtrace defaults every signal to http/protobuf (https://github.com/DataDog/dd-trace-py/pull/21593)
+      - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
     networks:
       - storedog-network
     labels:
@@ -122,6 +180,8 @@ services:
       postgres:
         condition: service_healthy
       dd-agent:
+        condition: service_started
+      ddot-collector:
         condition: service_started
     environment:
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
@@ -134,6 +194,21 @@ services:
       - DD_PROFILING_ENABLED=true
       - DD_PROFILING_TIMELINE_ENABLED=true
       - DD_PROFILING_ALLOCATION_ENABLED=true
+      # DDOT SDK: Datadog's version of the OpenTelemetry SDK, which exports OTLP to the DDOT Collector. Rule IDs, such
+      # as S-01, refer to the DDOT migration guide: https://github.com/DataDog/opentelemetry-examples/blob/main/guides/kubernetes/configuration/opentelemetry-kube-stack/ddot/ADAPT-EXISTING-CONFIG.md
+      # Service identity, from the same values as DD_SERVICE, DD_ENV, and DD_VERSION above
+      - OTEL_SERVICE_NAME=store-ads
+      - OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=${DD_ENV:-production},service.version=${DD_VERSION_ADS:-1.0.0}
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://ddot-collector:4318
+      - OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta # S-04
+      - OTEL_SEMCONV_STABILITY_OPT_IN=http,database,rpc,messaging # S-05
+      - OTEL_TRACES_EXPORTER=otlp # S-01
+      - DD_TRACE_OTEL_ENABLED=true
+      - DD_METRICS_OTEL_ENABLED=true
+      - DD_TRACE_OTEL_SEMANTICS_ENABLED=true
+      - DD_LOGS_INJECTION=true # trace and span IDs in the logs that the Datadog Agent tails (S-10)
+      - OTEL_TRACES_SPAN_METRICS_ENABLED=false # the DDOT Collector computes the trace metrics (C-02)
+      - DD_LOGS_OTEL_ENABLED=true # only the OpenTelemetry Logs API, not Logback, which the Datadog Agent tails (S-10)
     networks:
       - storedog-network
     labels:

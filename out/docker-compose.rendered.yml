@@ -24,16 +24,13 @@ services:
       POSTGRES_HOST: postgres
       POSTGRES_PASSWORD: <redacted>
       POSTGRES_USER: postgres
-    image: storedog-ddot/ads-java:local
+    image: ghcr.io/datadog/storedog/ads-java:latest
     labels:
       com.datadoghq.ad.logs: '[{"source": "java"}]'
       com.datadoghq.tags.service: store-ads
       com.datadoghq.tags.version: 1.0.0
     networks:
       storedog-network: null
-    build:
-      context: /Users/cyrille.leclerc/src/datadog/storedog-compose/services/ads/java
-      dockerfile: Dockerfile
     depends_on:
       dd-agent:
         condition: service_started
@@ -173,14 +170,11 @@ services:
       OTEL_SERVICE_NAME: store-discounts
       OTEL_TRACES_EXPORTER: otlp
       OTEL_TRACES_SPAN_METRICS_ENABLED: "false"
-    image: storedog-ddot/discounts:local
+    image: ghcr.io/datadog/storedog/discounts:latest
     labels:
       com.datadoghq.ad.logs: '[{"source": "python"}]'
     networks:
       storedog-network: null
-    build:
-      context: /Users/cyrille.leclerc/src/datadog/storedog-compose/services/discounts
-      dockerfile: Dockerfile
     depends_on:
       dd-agent:
         condition: service_started
@@ -384,13 +378,3 @@ volumes:
     name: storedog-compose_postgres_logs
   redis:
     name: storedog-compose_redis
-x-ddot-sdk-env:
-  DD_LOGS_INJECTION: "true"
-  DD_METRICS_OTEL_ENABLED: "true"
-  DD_TRACE_OTEL_ENABLED: "true"
-  DD_TRACE_OTEL_SEMANTICS_ENABLED: "true"
-  OTEL_EXPORTER_OTLP_ENDPOINT: http://ddot-collector:4318
-  OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE: delta
-  OTEL_SEMCONV_STABILITY_OPT_IN: http,database,rpc,messaging
-  OTEL_TRACES_EXPORTER: otlp
-  OTEL_TRACES_SPAN_METRICS_ENABLED: "false"
