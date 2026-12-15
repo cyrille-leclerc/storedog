@@ -5,11 +5,12 @@ Datadog Agent. It follows Datadog's guide for coding agents at a pinned revision
 [ADAPT-EXISTING-CONFIG.md](https://github.com/DataDog/opentelemetry-examples/blob/5c0005723a85606063b4a06e6a689883abe006d7/guides/kubernetes/configuration/opentelemetry-kube-stack/ddot/ADAPT-EXISTING-CONFIG.md).
 The rule IDs in the comments, such as `S-08`, refer to that guide.
 
-It's an opt-in variant: the default deployment of [`../README.md`](../README.md) doesn't change.
+The manifests of `ads`, `frontend`, and `discounts` in [`../storedog-app/deployments`](../storedog-app/deployments)
+use the DDOT SDKs: install the DDOT Collector of this folder before them.
 
 ## What changes
 
-| Workload | Before | With this folder |
+| Workload | Before | With DDOT |
 |---|---|---|
 | `ads` (Java) | `dd-java-agent`, traces to the Datadog Agent socket | Same agent as the DDOT SDK: traces and metrics over OTLP to the daemon DDOT Collector |
 | `frontend` (Node.js) | `dd-trace`, traces to the Datadog Agent socket | Same SDK as the DDOT SDK: OTLP to the daemon DDOT Collector |
@@ -23,7 +24,7 @@ the DDOT SDKs. Moving the logs or the infrastructure metrics to it is a later, s
 | File | Content |
 |---|---|
 | [`values.yaml`](values.yaml) | Values of the OpenTelemetry Kube Stack Helm chart 0.29.0: the OpenTelemetry Operator and the daemon DDOT Collector 7.86.0. Adapted from Datadog's reference values, changes marked `Storedog:` |
-| [`storedog-app/deployments/`](storedog-app/deployments) | DDOT variants of `ads.yaml`, `frontend.yaml`, and `discounts.yaml` of `../storedog-app/deployments`. Keep them in sync with the default manifests |
+| [`../storedog-app/deployments/`](../storedog-app/deployments) | `ads.yaml`, `frontend.yaml`, and `discounts.yaml` configure the DDOT SDKs. Their comments, marked with the guide's rule IDs, explain each setting |
 
 ## What to check after the switch
 
@@ -43,10 +44,9 @@ the DDOT SDKs. Moving the logs or the infrastructure metrics to it is a later, s
 
 ## Prerequisites
 
-- The default deployment of [`../README.md`](../README.md), with the Datadog Operator and the `DatadogAgent`.
-- Images built from this branch: `services/ads/java/Dockerfile` pins `dd-java-agent` 1.69.1 (S-09), and
-  `services/discounts/requirements.txt` pins `ddtrace` 4.17.2. Tag them apart from the default images, for example
-  with `-ddot`, and use that tag in `SD_TAG`.
+- The Datadog Operator and the `DatadogAgent` of [`../README.md`](../README.md).
+- Images built from this repository: `services/ads/java/Dockerfile` pins `dd-java-agent` 1.69.1 (S-09), and
+  `services/discounts/requirements.txt` pins `ddtrace` 4.17.2.
 - The environment variables of [`../README.md`](../README.md), and `DD_API_KEY` and `DD_SITE`.
 
 ## Install the OpenTelemetry Operator and the DDOT Collector
@@ -73,10 +73,10 @@ kubectl get service opentelemetry-kube-stack-daemon-collector -n opentelemetry-o
   -o jsonpath='{.spec.internalTrafficPolicy}{"\n"}'
 ```
 
-## Check the OTLP endpoint, then switch the workloads
+## Check the OTLP endpoint, then deploy the workloads
 
 Any HTTP status code proves that the endpoint answers from the `storedog` namespace. `000` means it doesn't: don't
-switch the workloads.
+deploy the workloads.
 
 ```bash
 kubectl run otlp-check --rm -i --restart=Never --namespace storedog --image=curlimages/curl -- \
@@ -84,20 +84,20 @@ kubectl run otlp-check --rm -i --restart=Never --namespace storedog --image=curl
   http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318/v1/traces
 ```
 
-Switch one workload at a time, starting with `ads`, and check its traces in Datadog before the next one:
+On a cluster that already runs Storedog with the Datadog SDKs, switch one workload at a time, starting with `ads`, and
+check its traces in Datadog before the next one:
 
 ```bash
-export SD_TAG=<tag of the images built from this branch>
-envsubst < k8s-manifests/opentelemetry/storedog-app/deployments/ads.yaml | kubectl apply -n storedog -f -
+envsubst < k8s-manifests/storedog-app/deployments/ads.yaml | kubectl apply -n storedog -f -
 date -u +%Y-%m-%dT%H:%M:%SZ   # ROLLOUT_TIME of the workload: the old pod keeps sending until it terminates
 ```
 
 ## Roll back
 
-Apply the default manifest of the workload again, with the default image tag:
+Apply the manifest of the workload from before this change, with the previous image tag:
 
 ```bash
-envsubst < k8s-manifests/storedog-app/deployments/ads.yaml | kubectl apply -n storedog -f -
+git show <commit before this change>:k8s-manifests/storedog-app/deployments/ads.yaml | envsubst | kubectl apply -n storedog -f -
 ```
 
 Then, once no workload uses it, remove the DDOT Collector and the OpenTelemetry Operator:

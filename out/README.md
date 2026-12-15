@@ -11,6 +11,10 @@ on the branch `ddot-migration-dry-run` of this repository. Step 4 then rolled th
 - Option chosen: C-14 level 1 "for APM only": a standalone daemon DDOT Collector (OpenTelemetry Kube Stack chart 0.29.0),
   with the Datadog Agent keeping the logs, the infrastructure metrics, and the middleware checks
 
+> **Paths:** the dry run wrote the DDOT Deployments as copies under `k8s-manifests/opentelemetry/storedog-app/deployments/`.
+> They were later applied to the original manifests in `k8s-manifests/storedog-app/deployments/` to ease the review.
+> The captures below keep the original paths and the copies' header comment.
+
 Findings about the skill and the guide, for the team: [`skill-findings.md`](skill-findings.md).
 
 ## Folder map

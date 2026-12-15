@@ -196,6 +196,12 @@ kubectl create secret generic datadog-secret \
 envsubst < k8s-manifests/datadog/datadog-agent.yaml | kubectl apply -f -
 ```
 
+### Deploy the DDOT Collector
+
+`ads` (Java), `frontend` (Node.js), and `discounts` (Python) send their APM over OTLP to a DDOT (Datadog OpenTelemetry)
+Collector instead of the Datadog Agent. Install it before Storedog: see
+[`opentelemetry/README.md`](opentelemetry/README.md#install-the-opentelemetry-operator-and-the-ddot-collector).
+
 ### Deploy Cluster Setup and Storedog
 
 The storedog-app definition files contain variables which need to be set before applying them to the cluster. The command below uses `envsubst` to substitute the environment variable in the definition file.
@@ -264,11 +270,6 @@ The following command sets variables and deploys Puppeteer.
 ```bash
 envsubst < k8s-manifests/fake-traffic/puppeteer.yaml | kubectl apply -f -
 ```
-
-### Optional: APM with DDOT (Datadog OpenTelemetry)
-
-To send the APM of the Java, Node.js, and Python services over OTLP through a DDOT Collector instead of the Datadog
-Agent, see [`opentelemetry/README.md`](opentelemetry/README.md).
 
 ## Troubleshooting
 
