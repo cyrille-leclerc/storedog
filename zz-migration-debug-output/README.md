@@ -1,7 +1,7 @@
 # DDOT migration dry run: Storedog on Rancher Desktop k3s
 
 > **Debug data, not part of the change.** Captures and diffs from the dry run and the rollout, kept as evidence for the
-> review and as feedback on the `dd-apm` skill. Nothing in Storedog reads this folder: delete it before merging.
+> review and as feedback on the `dd-apm` skill. Nothing in Storedog reads this folder.
 > `.gitattributes` marks it as generated, so GitHub collapses its diffs. It was named `out/` during the dry run.
 
 Output of a dry run of the `dd-apm` skill (`k8s-otel/adapt-otel`, Steps 1 to 3) from
