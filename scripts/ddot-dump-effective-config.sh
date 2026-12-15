@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Dumps the effective configuration of the running Storedog containers to out/, to review the DDOT migration of
-# docker-compose.yml: environment variables, SDK startup configuration, DDOT Collector configuration, and the
-# rendered Compose configuration.
+# Dumps the effective configuration of the running Storedog containers to zz-migration-debug-output/, to review the
+# DDOT migration of docker-compose.yml: environment variables, SDK startup configuration, DDOT Collector configuration,
+# and the rendered Compose configuration. The README.md of that folder is kept.
 #
 #   scripts/ddot-dump-effective-config.sh [compose project name, default: storedog]
 #
@@ -11,8 +11,9 @@ set -euo pipefail
 
 PROJECT="${1:-storedog}"
 cd "$(dirname "$0")/.."
-OUT=out
-rm -rf "$OUT"
+OUT=zz-migration-debug-output
+mkdir -p "$OUT"
+find "$OUT" -mindepth 1 ! -name README.md -delete
 mkdir -p "$OUT/env" "$OUT/sdk-startup" "$OUT/ddot-collector"
 
 redact() {
