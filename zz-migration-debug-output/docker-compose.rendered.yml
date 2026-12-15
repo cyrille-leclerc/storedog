@@ -1,0 +1,380 @@
+name: storedog-compose
+services:
+  ads:
+    environment:
+      DD_AGENT_HOST: dd-agent
+      DD_ENV: development
+      DD_LOGS_INJECTION: "true"
+      DD_LOGS_OTEL_ENABLED: "true"
+      DD_METRICS_OTEL_ENABLED: "true"
+      DD_PROFILING_ALLOCATION_ENABLED: "true"
+      DD_PROFILING_ENABLED: "true"
+      DD_PROFILING_TIMELINE_ENABLED: "true"
+      DD_SERVICE: store-ads
+      DD_TRACE_OTEL_ENABLED: "true"
+      DD_TRACE_OTEL_SEMANTICS_ENABLED: "true"
+      DD_VERSION: 1.0.0
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://ddot-collector:4318
+      OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE: delta
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=development,service.version=1.0.0
+      OTEL_SEMCONV_STABILITY_OPT_IN: http,database,rpc,messaging
+      OTEL_SERVICE_NAME: store-ads
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_TRACES_SPAN_METRICS_ENABLED: "false"
+      POSTGRES_HOST: postgres
+      POSTGRES_PASSWORD: <redacted>
+      POSTGRES_USER: postgres
+    image: ghcr.io/datadog/storedog/ads-java:latest
+    labels:
+      com.datadoghq.ad.logs: '[{"source": "java"}]'
+      com.datadoghq.tags.service: store-ads
+      com.datadoghq.tags.version: 1.0.0
+    networks:
+      storedog-network: null
+    depends_on:
+      dd-agent:
+        condition: service_started
+        required: true
+      ddot-collector:
+        condition: service_started
+        required: true
+      postgres:
+        condition: service_healthy
+        required: true
+  backend:
+    command:
+      - bundle
+      - exec
+      - ddprofrb
+      - exec
+      - rails
+      - s
+      - -b
+      - 0.0.0.0
+      - -p
+      - "4000"
+      - --pid
+      - /app/tmp/pids/server.pid
+    environment:
+      DD_AGENT_HOST: dd-agent
+      DD_ENV: development
+      DD_PROFILING_ALLOCATION_ENABLED: "true"
+      DD_PROFILING_ENABLED: "true"
+      DD_PROFILING_TIMELINE_ENABLED: "true"
+      DD_RUNTIME_METRICS_ENABLED: "true"
+      DD_SERVICE: store-backend
+      DD_VERSION: 1.0.0
+    image: ghcr.io/datadog/storedog/backend:latest
+    labels:
+      com.datadoghq.ad.logs: '[{"source": "ruby", "auto_multi_line_detection": true
+        }]'
+    networks:
+      storedog-network: null
+    depends_on:
+      dd-agent:
+        condition: service_started
+        required: true
+      postgres:
+        condition: service_healthy
+        required: true
+      redis:
+        condition: service_started
+        required: true
+  dd-agent:
+    environment:
+      DD_API_KEY: <redacted>
+      DD_CLOUD_PROVIDER_METADATA: '[]'
+      DD_CONTAINER_EXCLUDE: image:agent name:puppeteer
+      DD_DOGSTATSD_NON_LOCAL_TRAFFIC: "true"
+      DD_ENV: development
+      DD_HOSTNAME: development-host
+      DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL: "true"
+      DD_LOGS_ENABLED: "true"
+      DD_SITE: datadoghq.eu
+    image: registry.datadoghq.com/agent:latest
+    networks:
+      storedog-network: null
+    pid: host
+    volumes:
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+        read_only: true
+        bind: {}
+      - type: bind
+        source: /var/lib/docker/containers
+        target: /var/lib/docker/containers
+        read_only: true
+        bind: {}
+      - type: bind
+        source: /proc/
+        target: /host/proc
+        read_only: true
+        bind: {}
+      - type: bind
+        source: /sys/fs/cgroup/
+        target: /host/sys/fs/cgroup
+        read_only: true
+        bind: {}
+      - type: volume
+        source: postgres_logs
+        target: /var/log/pg_log
+        read_only: true
+        volume: {}
+  ddot-collector:
+    restart: always
+    command:
+      - --config=/etc/otelcol/config.yaml
+    environment:
+      DD_API_KEY: <redacted>
+      DD_ENV: development
+      DD_HOSTNAME: development-host
+      DD_OTELCOLLECTOR_CONVERTER_FEATURES: pprof,zpages
+      DD_SITE: datadoghq.eu
+      OTEL_COLLECTOR_DEBUG_VERBOSITY: basic
+    image: datadog/ddot-collector:7.86.0
+    networks:
+      storedog-network: null
+    volumes:
+      - type: bind
+        source: /Users/cyrille.leclerc/src/datadog/storedog-compose/services/ddot-collector/config.yaml
+        target: /etc/otelcol/config.yaml
+        read_only: true
+        bind: {}
+  discounts:
+    command:
+      - ddtrace-run
+      - flask
+      - run
+      - --port=2814
+      - --host=0.0.0.0
+    environment:
+      DD_AGENT_HOST: dd-agent
+      DD_ENV: development
+      DD_LOGS_INJECTION: "true"
+      DD_LOGS_OTEL_ENABLED: "false"
+      DD_METRICS_OTEL_ENABLED: "true"
+      DD_PROFILING_ALLOCATION_ENABLED: "true"
+      DD_PROFILING_ENABLED: "true"
+      DD_PROFILING_TIMELINE_ENABLED: "true"
+      DD_RUNTIME_METRICS_ENABLED: "true"
+      DD_SERVICE: store-discounts
+      DD_TRACE_OTEL_ENABLED: "true"
+      DD_TRACE_OTEL_SEMANTICS_ENABLED: "true"
+      DD_VERSION: 1.0.0
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://ddot-collector:4318
+      OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE: delta
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=development,service.version=1.0.0
+      OTEL_SEMCONV_STABILITY_OPT_IN: http,database,rpc,messaging
+      OTEL_SERVICE_NAME: store-discounts
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_TRACES_SPAN_METRICS_ENABLED: "false"
+    image: ghcr.io/datadog/storedog/discounts:latest
+    labels:
+      com.datadoghq.ad.logs: '[{"source": "python"}]'
+    networks:
+      storedog-network: null
+    depends_on:
+      dd-agent:
+        condition: service_started
+        required: true
+      ddot-collector:
+        condition: service_started
+        required: true
+      postgres:
+        condition: service_healthy
+        required: true
+  frontend:
+    command:
+      - bash
+      - -c
+      - wait-for-it backend:4000 -- npm run prod
+    environment:
+      DD_AGENT_HOST: dd-agent
+      DD_ENV: development
+      DD_LOGS_INJECTION: "true"
+      DD_LOGS_OTEL_ENABLED: "false"
+      DD_METRICS_OTEL_ENABLED: "true"
+      DD_PROFILING_ALLOCATION_ENABLED: "true"
+      DD_PROFILING_ENABLED: "true"
+      DD_PROFILING_TIMELINE_ENABLED: "true"
+      DD_RUNTIME_METRICS_ENABLED: "true"
+      DD_SERVICE: store-frontend-api
+      DD_TRACE_OTEL_ENABLED: "true"
+      DD_TRACE_OTEL_SEMANTICS_ENABLED: "true"
+      DD_VERSION: 1.0.0
+      NEXT_PUBLIC_DD_APPLICATION_ID: DD_APPLICATION_ID-not-set
+      NEXT_PUBLIC_DD_CLIENT_TOKEN: <redacted>
+      NEXT_PUBLIC_DD_ENV: development
+      NEXT_PUBLIC_DD_SERVICE_FRONTEND: store-frontend
+      NEXT_PUBLIC_DD_SITE: datadoghq.com
+      NEXT_PUBLIC_DD_VERSION_FRONTEND: 1.0.0
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://ddot-collector:4318
+      OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE: delta
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=development,service.version=1.0.0
+      OTEL_SEMCONV_STABILITY_OPT_IN: http,database,rpc,messaging
+      OTEL_SERVICE_NAME: store-frontend-api
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_TRACES_SPAN_METRICS_ENABLED: "false"
+    image: ghcr.io/datadog/storedog/frontend:latest
+    labels:
+      com.datadoghq.ad.logs: '[{"source": "nodejs", "auto_multi_line_detection": true
+        }]'
+    networks:
+      storedog-network: null
+    depends_on:
+      backend:
+        condition: service_started
+        required: true
+      dd-agent:
+        condition: service_started
+        required: true
+      ddot-collector:
+        condition: service_started
+        required: true
+      worker:
+        condition: service_started
+        required: true
+  postgres:
+    restart: always
+    environment:
+      POSTGRES_PASSWORD: <redacted>
+      POSTGRES_USER: postgres
+    image: ghcr.io/datadog/storedog/postgres:latest
+    labels:
+      com.datadoghq.ad.check_names: '["postgres"]'
+      com.datadoghq.ad.init_configs: '[{}]'
+      com.datadoghq.ad.instances: '[{"host":"%%host%%", "port":5432, "username":"datadog",
+        "password":"datadog"}]'
+      com.datadoghq.ad.logs: '[{"source": "postgresql", "service":"store-db", "auto_multi_line_detection":
+        true, "path": "/var/log/pg_log/postgresql*.json", "type": "file"}]'
+      com.datadoghq.tags.service: store-db
+      com.datadoghq.tags.version: "15.0"
+    networks:
+      storedog-network: null
+    volumes:
+      - type: volume
+        source: postgres_logs
+        target: /var/log/pg_log
+        volume: {}
+    depends_on:
+      dd-agent:
+        condition: service_started
+        required: true
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U postgres
+      timeout: 5s
+      interval: 5s
+      retries: 10
+  puppeteer:
+    cap_add:
+      - SYS_ADMIN
+    environment:
+      PUPPETEER_TIMEOUT: "30000"
+      STOREDOG_URL: http://service-proxy:80
+    image: ghcr.io/datadog/storedog/puppeteer:latest
+    networks:
+      storedog-network: null
+    platform: linux/amd64
+    shm_size: "4294967296"
+    depends_on:
+      frontend:
+        condition: service_started
+        required: true
+  redis:
+    image: redis:6.2-alpine
+    labels:
+      com.datadoghq.ad.check_names: '["redisdb"]'
+      com.datadoghq.ad.init_configs: '[{}]'
+      com.datadoghq.ad.instances: '[{"host":"%%host%%", "port":6379}]'
+      com.datadoghq.ad.logs: '[{"source": "redis", "service": "redis"}]'
+      com.datadoghq.tags.service: redis
+      com.datadoghq.tags.version: "6.2"
+    networks:
+      storedog-network: null
+    volumes:
+      - type: volume
+        source: redis
+        target: /data
+        volume: {}
+    depends_on:
+      dd-agent:
+        condition: service_started
+        required: true
+  service-proxy:
+    restart: always
+    environment:
+      DD_AGENT_HOST: dd-agent
+      DD_ENV: development
+      DD_SERVICE: service-proxy
+      DD_VERSION: 1.28.0
+      ENABLE_SSL: "false"
+    image: ghcr.io/datadog/storedog/nginx:latest
+    labels:
+      com.datadoghq.ad.check_names: '["nginx"]'
+      com.datadoghq.ad.init_configs: '[{}]'
+      com.datadoghq.ad.instances: '[{"nginx_status_url": "http://%%host%%:81/nginx_status/"}]'
+      com.datadoghq.ad.logs: '[{"source": "nginx"}]'
+    networks:
+      storedog-network: null
+    depends_on:
+      dd-agent:
+        condition: service_started
+        required: true
+      frontend:
+        condition: service_started
+        required: true
+    ports:
+      - mode: ingress
+        target: 443
+        published: "443"
+        protocol: tcp
+  worker:
+    command:
+      - bundle
+      - exec
+      - ddprofrb
+      - exec
+      - sidekiq
+      - -C
+      - config/sidekiq.yml
+    environment:
+      DD_AGENT_HOST: dd-agent
+      DD_ENV: development
+      DD_PROFILING_ALLOCATION_ENABLED: "true"
+      DD_PROFILING_ENABLED: "true"
+      DD_PROFILING_TIMELINE_ENABLED: "true"
+      DD_RUNTIME_METRICS_ENABLED: "true"
+      DD_SERVICE: store-worker
+      DD_VERSION: 1.0.0
+      WORKER: "true"
+    image: ghcr.io/datadog/storedog/backend:latest
+    labels:
+      com.datadoghq.ad.logs: '[{"source": "ruby", "auto_multi_line_detection": true
+        }]'
+    networks:
+      storedog-network: null
+    depends_on:
+      backend:
+        condition: service_started
+        required: true
+      dd-agent:
+        condition: service_started
+        required: true
+      postgres:
+        condition: service_healthy
+        required: true
+      redis:
+        condition: service_started
+        required: true
+networks:
+  storedog-network:
+    name: storedog-compose_storedog-network
+volumes:
+  postgres_logs:
+    name: storedog-compose_postgres_logs
+  redis:
+    name: storedog-compose_redis

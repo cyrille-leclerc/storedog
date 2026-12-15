@@ -1,0 +1,83 @@
+# Configuration of the ddot-collector service of docker-compose.yml and docker-compose.dev.yml. It receives the OTLP
+# traces, metrics, and logs of the services that use the DDOT SDKs, and exports them to Datadog. Adapted for Docker
+# Compose from the daemon Collector of the DDOT reference configuration:
+# https://github.com/DataDog/opentelemetry-examples/tree/main/guides/kubernetes/configuration/opentelemetry-kube-stack/ddot
+# The Datadog Agent of docker-compose.yml keeps collecting the container logs, the container and host metrics, and
+# the PostgreSQL, Redis, and NGINX checks.
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  # deployment.environment.name for the telemetry that doesn't have one, with the DD_ENV of docker-compose.yml.
+  # insert keeps the value that the SDKs set (C-11, S-11).
+  resource/global:
+    attributes:
+      - action: insert
+        key: deployment.environment.name
+        value: ${env:DD_ENV:-production}
+
+connectors:
+  # Computes the APM trace metrics of every service, before any sampling (C-02)
+  datadog/connector:
+    traces:
+      compute_stats_by_span_kind: true
+      compute_top_level_by_span_kind: true
+      peer_tags_aggregation: true
+
+exporters:
+  datadog/exporter:
+    api:
+      key: ${env:DD_API_KEY}
+      site: ${env:DD_SITE:-datadoghq.com}
+  # To check what the Collector receives: docker compose logs ddot-collector. Set
+  # OTEL_COLLECTOR_DEBUG_VERBOSITY=detailed to print the resource attributes.
+  debug:
+    verbosity: ${env:OTEL_COLLECTOR_DEBUG_VERBOSITY:-basic}
+
+extensions:
+  # Reports the Collector to Fleet Automation (C-07)
+  datadog:
+    api:
+      key: ${env:DD_API_KEY}
+      site: ${env:DD_SITE:-datadoghq.com}
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+service:
+  extensions: [health_check, datadog]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [resource/global]
+      exporters: [datadog/connector, debug]
+    traces/sampling:
+      receivers: [datadog/connector]
+      exporters: [datadog/exporter]
+    metrics/span_metrics:
+      receivers: [datadog/connector]
+      exporters: [datadog/exporter]
+    # No debug exporter here: with a non-Datadog exporter in the pipeline, the DDOT Collector also converts the
+    # metrics of that exporter to delta, and logs a warning
+    metrics:
+      receivers: [otlp]
+      processors: [resource/global]
+      exporters: [datadog/exporter]
+    logs:
+      receivers: [otlp]
+      processors: [resource/global]
+      exporters: [datadog/exporter, debug]
+  # Exports the Collector's internal metrics through its own OTLP receiver (C-08)
+  telemetry:
+    metrics:
+      readers:
+        - periodic:
+            exporter:
+              otlp:
+                endpoint: http://localhost:4318
+                protocol: http/protobuf

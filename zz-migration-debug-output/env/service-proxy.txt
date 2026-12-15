@@ -1,0 +1,11 @@
+# storedog-service-proxy-1
+image: ghcr.io/datadog/storedog/nginx:latest
+image id: sha256:02c194bff99c00f120ee2b5015463177b187eedda5aa73fd9f26888430bc753f
+entrypoint: ["/docker-entrypoint.sh"]
+command: null
+
+## Environment (DD_*, OTEL_*, and the language loaders), secrets redacted
+DD_AGENT_HOST=dd-agent
+DD_ENV=development
+DD_SERVICE=service-proxy
+DD_VERSION=1.28.0

@@ -1,0 +1,30 @@
+# storedog-discounts-1
+image: storedog-ddot/discounts:local
+image id: sha256:b2a59321be1f306dc2c14d3e6726d7ff5f19bfa621fb192594900470da7232bd
+entrypoint: ["/usr/bin/dumb-init","--"]
+command: ["ddtrace-run","flask","run","--port=2814","--host=0.0.0.0"]
+
+## Environment (DD_*, OTEL_*, and the language loaders), secrets redacted
+DD_AGENT_HOST=dd-agent
+DD_ENV=development
+DD_GIT_COMMIT_SHA=
+DD_GIT_REPOSITORY_URL=
+DD_LOGS_INJECTION=true
+DD_LOGS_OTEL_ENABLED=false
+DD_METRICS_OTEL_ENABLED=true
+DD_PROFILING_ALLOCATION_ENABLED=true
+DD_PROFILING_ENABLED=true
+DD_PROFILING_TIMELINE_ENABLED=true
+DD_RUNTIME_METRICS_ENABLED=true
+DD_SERVICE=store-discounts
+DD_TRACE_OTEL_ENABLED=true
+DD_TRACE_OTEL_SEMANTICS_ENABLED=true
+DD_VERSION=1.0.0
+OTEL_EXPORTER_OTLP_ENDPOINT=http://ddot-collector:4318
+OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=development,service.version=1.0.0
+OTEL_SEMCONV_STABILITY_OPT_IN=http,database,rpc,messaging
+OTEL_SERVICE_NAME=store-discounts
+OTEL_TRACES_EXPORTER=otlp
+OTEL_TRACES_SPAN_METRICS_ENABLED=false

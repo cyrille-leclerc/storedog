@@ -1,0 +1,7 @@
+# storedog-puppeteer-1
+image: ghcr.io/datadog/storedog/puppeteer:latest
+image id: sha256:7d44e541d78f245e4ff480ce335912b4dd6c8dc16f2fcc69f4029cddd420543d
+entrypoint: ["docker-entrypoint.sh"]
+command: ["bash","puppeteer.sh"]
+
+## Environment (DD_*, OTEL_*, and the language loaders), secrets redacted

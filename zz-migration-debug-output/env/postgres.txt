@@ -1,0 +1,7 @@
+# storedog-postgres-1
+image: ghcr.io/datadog/storedog/postgres:latest
+image id: sha256:4909566c7717f87583227df4875e0fe650042d2a024a86028e01067bace80bb6
+entrypoint: ["/usr/local/bin/start-services.sh"]
+command: ["postgres","-c","config_file=/postgresql.conf"]
+
+## Environment (DD_*, OTEL_*, and the language loaders), secrets redacted
