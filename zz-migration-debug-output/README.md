@@ -1,5 +1,9 @@
 # DDOT migration dry run: Storedog on Rancher Desktop k3s
 
+> **Debug data, not part of the change.** Captures and diffs from the dry run and the rollout, kept as evidence for the
+> review and as feedback on the `dd-apm` skill. Nothing in Storedog reads this folder: delete it before merging.
+> `.gitattributes` marks it as generated, so GitHub collapses its diffs. It was named `out/` during the dry run.
+
 Output of a dry run of the `dd-apm` skill (`k8s-otel/adapt-otel`, Steps 1 to 3) from
 `agent-skills/dd-apm` on branch `chore/dd-apm-otel-bump-guide-rev` (commit `3364e30`, guide revision
 `5c0005723a85606063b4a06e6a689883abe006d7`). **Nothing was applied to the cluster for the migration**: the changes are
@@ -13,7 +17,7 @@ on the branch `ddot-migration-dry-run` of this repository. Step 4 then rolled th
 
 > **Paths:** the dry run wrote the DDOT Deployments as copies under `k8s-manifests/opentelemetry/storedog-app/deployments/`.
 > They were later applied to the original manifests in `k8s-manifests/storedog-app/deployments/` to ease the review.
-> The captures below keep the original paths and the copies' header comment.
+> The captures below keep the original paths, including `out/` and the copies' header comment.
 
 Findings about the skill and the guide, for the team: [`skill-findings.md`](skill-findings.md).
 
@@ -31,7 +35,7 @@ Findings about the skill and the guide, for the team: [`skill-findings.md`](skil
 | `diff/ddot-deployments-vs-cluster.diff` | `kubectl diff` (server-side, read-only) of the DDOT Deployments against the cluster |
 | `diff/default-vs-ddot-deployments-rendered.diff` | The DDOT Deployments against the default ones, both rendered |
 | `diff/collector-values-vs-reference.diff` | `k8s-manifests/opentelemetry/values.yaml` against Datadog's reference values |
-| `diff/branch-source.diff` | The source changes of the branch, outside `out/` |
+| `diff/branch-source.diff` | The source changes of the branch, outside `zz-migration-debug-output/` |
 | `reference/` | Datadog's reference `values.yaml` and `datadog-agent.yaml` at the guide revision |
 
 ## Local deviations from the repository, on the cluster only
