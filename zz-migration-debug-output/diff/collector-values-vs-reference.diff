@@ -1,0 +1,304 @@
+--- reference/ddot-values.yaml
++++ k8s-manifests/opentelemetry/values.yaml
+@@ -1,13 +1,22 @@
+-# Generated from ../values.yaml.tmpl by "make generate" in the parent folder: don't edit this file.
+-# Edit values.yaml.tmpl, then run "make generate" to regenerate upstream/values.yaml, ddot/values.yaml, and the
+-# rendered examples.
+-clusterName: ""
++# Values of the OpenTelemetry Kube Stack Helm chart 0.29.0 for Storedog, with the DDOT Collector.
++#
++# Copied from Datadog's reference configuration at a pinned revision:
++# https://github.com/DataDog/opentelemetry-examples/blob/5c0005723a85606063b4a06e6a689883abe006d7/guides/kubernetes/configuration/opentelemetry-kube-stack/ddot/values.yaml
++# and adapted for "Level 1 for APM only" (ADAPT-EXISTING-CONFIG.md, C-14): the daemon DDOT Collector only receives the
++# OTLP telemetry of the DDOT SDKs. The Datadog Agent (k8s-manifests/datadog) keeps collecting the pod logs, the
++# Kubernetes and host metrics, and the middleware checks, so nothing is collected twice. Changes from the reference
++# are marked "Storedog:".
++# Storedog: same as spec.global.clusterName of the DatadogAgent (C-10, A-06).
++clusterName: storedog-k8s
+ 
+ resourceAttributes:
+   # Set the environment of this cluster. With resourceAttributesAction: insert, this value is a default: the
+   # OpenTelemetry Collectors keep the deployment.environment.name that workloads set
+   # themselves (ADAPT-EXISTING-CONFIG.md, C-11 and S-11).
+-  deployment.environment.name: production
++  # Storedog: the env of the Datadog Agent (spec.global.tags) and of DD_ENV, so the services keep env:storedog-k8s (C-11, S-11).
++  deployment.environment.name: storedog-k8s
++  # Storedog: k3s has no cloud resource detector for the cluster name (C-10).
++  k8s.cluster.name: storedog-k8s
+ # Apply resourceAttributes with action: insert. The chart's default, upsert, overwrites the values that the telemetry
+ # already has.
+ resourceAttributesAction: insert
+@@ -21,7 +30,8 @@
+       tag: 7.86.0
+ 
+ kubeStateMetrics:
+-  enabled: true
++  # Storedog: APM only (C-14): the Datadog Agent collects the Kubernetes state metrics.
++  enabled: false
+ kube-state-metrics:
+   fullnameOverride: kube-state-metrics
+ 
+@@ -103,7 +113,8 @@
+ collectors:
+ 
+   cluster:
+-    enabled: true
++    # Storedog: APM only (C-14): the Datadog Agent collects the cluster metrics and the Kubernetes events and objects.
++    enabled: false
+     suffix: cluster
+     mode: deployment
+     replicas: 1
+@@ -360,159 +371,32 @@
+         enabled: false
+       clusterMetrics:
+         enabled: false
++      # Storedog: APM only (C-14): the Datadog Agent collects the kubelet, container, and host metrics.
+       kubeletMetrics:
+-        enabled: true
++        enabled: false
+       hostMetrics:
+-        enabled: true
++        enabled: false
+       # Chart's daemon defaults enable env disable it.
+       # env would stamp the collector pod's own identity (k8s.pod.name/namespace/ip,
+       # node.name, host.name) on incoming telemetry.
+       resourceDetection:
+         env:
+           enabled: false
++      # Storedog: APM only (C-14): the Datadog Agent tails the pod logs (S-10, S-13).
++      # storeCheckpoints: false works around https://github.com/open-telemetry/opentelemetry-helm-charts/issues/2596 in
++      # chart 0.29.0: with true, the OpenTelemetry Operator rejects the daemon collector when logsCollection is off.
++      # Set it back to true together with logsCollection.enabled, and remove this comment once the chart is fixed.
+       logsCollection:
+-        enabled: true
+-        storeCheckpoints: true
++        enabled: false
++        storeCheckpoints: false
+ 
+     config:
+-      receivers:
+-        file_log:
+-          start_at: beginning
+-          # Parse the JSON logs of the Datadog Agent and Operator, in the datadog namespace (see datadog-agent.yaml).
+-          # The operators only apply to that namespace: they do nothing without the Datadog Agent.
+-          # FIXME the Agent's JMXFetch lines are wrapped as {"msg": "<yyyy-MM-dd HH:mm:ss> UTC | JMX |
+-          # <LEVEL> | ..."} without a level field: their level would need a `regex_parser` on the
+-          # message, see https://github.com/DataDog/datadog-agent/issues/57387.
+-          operators:
+-            # The preset's container parser (Helm replaces lists, so it's repeated here).
+-            - type: container
+-              id: container-parser
+-              max_log_size: 102400
+-            - type: json_parser
+-              id: datadog-json-parser
+-              if: 'resource["k8s.namespace.name"] == "datadog" and body matches "^\\s*\\{"'
+-              parse_from: body
+-              parse_to: attributes.datadog_log
+-              severity:
+-                parse_from: attributes.datadog_log.level
+-                mapping:
+-                  fatal: critical
+-              # JMXFetch lines have no level field: send them as is, without logging an error.
+-              on_error: send_quiet
+-            - type: move
+-              id: datadog-json-msg
+-              if: 'attributes["datadog_log"] != nil and attributes["datadog_log"]["msg"] != nil'
+-              from: attributes.datadog_log.msg
+-              to: body
+-            - type: move
+-              id: datadog-json-code-file
+-              if: 'attributes["datadog_log"] != nil and attributes["datadog_log"]["file"] != nil'
+-              from: attributes.datadog_log.file
+-              to: attributes["code.file.path"]
+-            - type: move
+-              id: datadog-json-code-line
+-              if: 'attributes["datadog_log"] != nil and attributes["datadog_log"]["line"] != nil'
+-              from: attributes.datadog_log.line
+-              to: attributes["code.line.number"]
+-            - type: move
+-              id: datadog-json-code-func
+-              if: 'attributes["datadog_log"] != nil and attributes["datadog_log"]["func"] != nil'
+-              from: attributes.datadog_log.func
+-              to: attributes["code.function.name"]
+-            # Drop `level`, already the severity, and the Agent's `time` and the Operator's `ts`:
+-            # the container parser's CRI timestamp is more precise (ns vs. s and ms).
+-            - type: remove
+-              id: datadog-json-level
+-              if: 'attributes["datadog_log"] != nil and attributes["datadog_log"]["level"] != nil'
+-              field: attributes.datadog_log.level
+-            - type: remove
+-              id: datadog-json-time
+-              if: 'attributes["datadog_log"] != nil and attributes["datadog_log"]["time"] != nil'
+-              field: attributes.datadog_log.time
+-            - type: remove
+-              id: datadog-json-ts
+-              if: 'attributes["datadog_log"] != nil and attributes["datadog_log"]["ts"] != nil'
+-              field: attributes.datadog_log.ts
+-            # Keep the other fields (agent, logger, the Operator's extra fields) as attributes.
+-            - type: flatten
+-              id: datadog-json-flatten
+-              if: 'attributes["datadog_log"] != nil'
+-              field: attributes.datadog_log
+-
+-        host_metrics:
+-          scrapers:
+-            cpu:
+-              metrics:
+-                system.cpu.physical.count:
+-                  enabled: true
+-                system.cpu.frequency:
+-                  enabled: true
+-            paging:
+-              metrics:
+-                system.paging.utilization:
+-                  enabled: true
+-            processes: {}
+-
+-        kubelet_stats:
+-          node: ${env:K8S_NODE_NAME}
+-
+-        # cAdvisor metrics from the kubelet.
+-        prometheus/cadvisor:
+-          config:
+-            scrape_configs:
+-              - job_name: kubelet-cadvisor
+-                scheme: https
+-                metrics_path: /metrics/cadvisor
+-                scrape_interval: 15s
+-                scrape_timeout: 10s
+-                honor_labels: true
+-                honor_timestamps: true
+-                authorization:
+-                  type: Bearer
+-                  credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+-                tls_config:
+-                  insecure_skip_verify: true
+-                kubernetes_sd_configs:
+-                  - role: node
+-                    selectors:
+-                      - role: node
+-                        field: metadata.name=${env:K8S_NODE_NAME}
+-                relabel_configs:
+-                  - action: replace
+-                    replacement: kubelet
+-                    target_label: job
+-                  - action: replace
+-                    source_labels: [__meta_kubernetes_node_name]
+-                    target_label: node
+-                metric_relabel_configs:
+-                  # Drop the highest-cardinality / lowest-value cAdvisor series.
+-                  - source_labels: [__name__]
+-                    regex: container_cpu_(load_average_10s)
+-                    action: drop
+-                  - source_labels: [__name__]
+-                    regex: container_fs_(io_current|reads_merged_total|sector_reads_total|sector_writes_total|writes_merged_total)
+-                    action: drop
+-                  - source_labels: [__name__]
+-                    regex: container_memory_(mapped_file|swap)
+-                    action: drop
+-                  - source_labels: [__name__]
+-                    regex: container_(file_descriptors|tasks_state|threads_max)
+-                    action: drop
+-                  - source_labels: [__name__]
+-                    regex: container_spec_(cpu_period|cpu_quota|cpu_shares|memory_reservation_limit_bytes|memory_swap_limit_bytes)
+-                    action: drop
+-                  - source_labels: [__name__]
+-                    regex: container_network_.*
+-                    action: drop
+-                  # Drop series where the cgroup id is set but the pod label is empty
+-                  # (non-pod cgroups like system.slice and the kubelet's own resources).
+-                  - source_labels: [id, pod]
+-                    regex: .+;
+-                    action: drop
+-                  # Ignore the non-container metrics (from the cgroup or sandbox)
+-                  - source_labels: [container]
+-                    regex: ^(POD)?$
+-                    action: drop
++      # Storedog: APM only (C-14): the file_log, host_metrics, kubelet_stats, and prometheus/cadvisor receivers of the
++      # reference are removed, with the processors that only their pipelines used (delta_to_rate/cadvisor,
++      # transform/cadvisor_labels, groupbyattrs). The OpenTelemetry Collector validates every declared component, and
++      # file_log has no include without the logsCollection preset. Restore them from the reference when moving the
++      # logs or the infrastructure metrics to the OpenTelemetry Collector, together with A-01.
++      receivers: {}
+ 
+       processors:
+         batch: null
+@@ -523,49 +407,7 @@
+             - k8s.pod.network.io
+             - k8s.pod.network.errors
+ 
+-        delta_to_rate/cadvisor:
+-          metrics:
+-            - container_cpu_usage_seconds_total
+-            - container_cpu_cfs_periods_total
+-            - container_cpu_cfs_throttled_periods_total
+-            - container_cpu_cfs_throttled_seconds_total
+-            - container_cpu_system_seconds_total
+-            - container_cpu_user_seconds_total
+-            - container_fs_reads_bytes_total
+-            - container_fs_writes_bytes_total
+ 
+-        transform/cadvisor_labels:
+-          metric_statements:
+-            - context: datapoint
+-              statements:
+-                - set(attributes["k8s.pod.name"], attributes["pod"]) where attributes["pod"] != nil
+-                - set(attributes["k8s.namespace.name"], attributes["namespace"]) where attributes["namespace"] != nil
+-                - set(attributes["k8s.container.name"], attributes["container"]) where attributes["container"] != nil
+-                - set(attributes["container.id"], attributes["name"]) where attributes["container"] != nil
+-                - set(attributes["container.image.name"], attributes["image"]) where attributes["container"] != nil
+-                - delete_key(attributes, "pod")
+-                - delete_key(attributes, "namespace")
+-                - delete_key(attributes, "container")
+-                - delete_key(attributes, "name")
+-                - delete_key(attributes, "image")
+-                - delete_key(attributes, "id")
+-            # Prometheus receiver sets these on the resource from the scrape job/instance;
+-            # k8s_attributes cannot overwrite them, so drop them to let the workload's
+-            # resource.opentelemetry.io/service.* annotations win.
+-            - context: resource
+-              statements:
+-                - delete_key(attributes, "service.name")
+-                - delete_key(attributes, "service.instance.id")
+-
+-        # Ref: https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/821a9d9c2c1623c4a0ceba5d47b57c48879c3f84/processor/groupbyattrsprocessor
+-        # Prometheus metrics are flat, so we need to extract the resource from the datapoint labels
+-        groupbyattrs:
+-          keys:
+-            - k8s.pod.name
+-            - k8s.namespace.name
+-            - k8s.container.name
+-            - container.id
+-
+       connectors:
+         datadog/connector:
+           traces:
+@@ -609,16 +451,7 @@
+               - delta_to_rate
+             exporters: [datadog/exporter]
+ 
+-          metrics/cadvisor:
+-            receivers: [prometheus/cadvisor]
+-            processors:
+-              - resource_detection/env
+-              - transform/cadvisor_labels
+-              - groupbyattrs
+-              - k8s_attributes
+-              - cumulative_to_delta
+-              - delta_to_rate/cadvisor
+-            exporters: [datadog/exporter]
++          # Storedog: APM only (C-14): metrics/cadvisor removed with prometheus/cadvisor.
+   # Datadog's distribution of the OpenTelemetry eBPF profiler
+   # see https://github.com/DataDog/datadog-agent/blob/main/cmd/host-profiler/deploy/README.md
+   host-profiler:
+@@ -787,7 +620,9 @@
+                       protocol: http/protobuf
+                       endpoint: http://localhost:4318
+ instrumentation:
+-  enabled: true
++  # Storedog: the DDOT SDKs are in the images and configured in the container env (S-08): no Instrumentation resource
++  # and no injection by the OpenTelemetry Operator. The values below are kept as the reference of the DDOT settings.
++  enabled: false
+   env:
+     - name: OTEL_SEMCONV_STABILITY_OPT_IN
+       value: "http,database,rpc,messaging"

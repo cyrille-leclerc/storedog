@@ -1,0 +1,100 @@
+apiVersion: datadoghq.com/v2alpha1
+kind: DatadogAgent
+metadata:
+  annotations:
+  creationTimestamp: "2026-12-10T18:16:54Z"
+  finalizers:
+  - finalizer.agent.datadoghq.com
+  generation: 1
+  name: datadog
+  namespace: default
+  resourceVersion: "1103"
+  uid: 9b40ec58-b947-425a-b8e1-a86455d20e6e
+spec:
+  features:
+    clusterChecks:
+      enabled: true
+    logCollection:
+      containerCollectAll: true
+      enabled: true
+  global:
+    clusterName: storedog-k8s
+    credentials:
+      apiSecret:
+        keyName: api-key
+        secretName: datadog-secret
+      appSecret:
+        keyName: app-key
+        secretName: datadog-secret
+    kubelet:
+      tlsVerify: false
+    site: datadoghq.eu
+    tags:
+    - env:storedog-k8s
+  override:
+    nodeAgent:
+      containers:
+        agent:
+          volumeMounts:
+          - mountPath: /host/etc/kubernetes/pki/etcd
+            name: etcd-certs
+            readOnly: true
+          - mountPath: /etc/datadog-agent/conf.d/etcd.d
+            name: disable-etcd-autoconf
+      env:
+      - name: DD_CLOUD_PROVIDER_METADATA
+        value: '[]'
+      extraConfd:
+        configDataMap:
+          etcd.yaml: |-
+            ad_identifiers:
+              - etcd
+            init_config:
+            instances:
+              - prometheus_url: https://%%host%%:2379/metrics
+                tls_ca_cert: /host/etc/kubernetes/pki/etcd/ca.crt
+                tls_cert: /host/etc/kubernetes/pki/etcd/server.crt
+                tls_private_key: /host/etc/kubernetes/pki/etcd/server.key
+      tolerations:
+      - effect: NoSchedule
+        key: node-role.kubernetes.io/control-plane
+        operator: Exists
+      volumes:
+      - hostPath:
+          path: /etc/kubernetes/pki/etcd
+        name: etcd-certs
+      - emptyDir: {}
+        name: disable-etcd-autoconf
+status:
+  agent:
+    available: 1
+    current: 1
+    desired: 1
+    lastUpdate: "2026-12-10T18:17:47Z"
+    ready: 1
+    state: Running
+    status: Running (1/1/1)
+    upToDate: 1
+  clusterAgent:
+    availableReplicas: 1
+    currentHash: 327d3c96039bff6dc141de06fe3e4365
+    deploymentName: datadog-cluster-agent
+    generatedToken: <redacted>
+    lastUpdate: "2026-12-10T18:17:47Z"
+    readyReplicas: 1
+    replicas: 1
+    state: Running
+    status: Running (1/1/1)
+    updatedReplicas: 1
+  clusterProvider: default
+  conditions:
+  - lastTransitionTime: "2026-12-10T18:18:02Z"
+    message: No cloud provider detected; provider-specific configuration not applied.
+    reason: NoProviderDetected
+    status: "True"
+    type: ClusterProviderDetected
+  - lastTransitionTime: "2026-12-10T18:17:54Z"
+    message: Datadog metrics forwarding ok
+    reason: MetricsForwardingSucceeded
+    status: "True"
+    type: ActiveDatadogMetrics

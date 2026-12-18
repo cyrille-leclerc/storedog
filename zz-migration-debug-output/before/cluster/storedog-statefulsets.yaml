@@ -1,0 +1,212 @@
+apiVersion: v1
+items:
+- apiVersion: apps/v1
+  kind: StatefulSet
+  metadata:
+    annotations:
+    creationTimestamp: "2026-12-10T18:21:23Z"
+    generation: 1
+    labels:
+      app: store-db
+      tags.datadoghq.com/service: store-db
+      tags.datadoghq.com/version: "15.0"
+      team: database
+    name: postgres
+    namespace: storedog
+    resourceVersion: "1470"
+    uid: 2da27c8d-bc21-4c2c-a992-67264b9c28d8
+  spec:
+    persistentVolumeClaimRetentionPolicy:
+      whenDeleted: Retain
+      whenScaled: Retain
+    podManagementPolicy: OrderedReady
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: store-db
+    serviceName: postgres
+    template:
+      metadata:
+        annotations:
+          ad.datadoghq.com/postgres.checks: |
+            {
+              "postgres": {
+              "init_config": {},
+              "instances": [{"host":"%%host%%", "port":5432, "username":"datadog", "password":"datadog"}]
+              }
+            }
+          ad.datadoghq.com/postgres.logs: '[{"source": "postgresql", "auto_multi_line_detection":
+            true}]'
+        labels:
+          app: store-db
+          tags.datadoghq.com/service: store-db
+          tags.datadoghq.com/version: "15.0"
+          team: database
+      spec:
+        containers:
+        - env:
+          - name: POSTGRES_USER
+            valueFrom:
+              configMapKeyRef:
+                key: POSTGRES_USER
+                name: storedog-config
+          - name: POSTGRES_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                key: POSTGRES_PASSWORD
+                name: storedog-secrets
+          image: storedog-local/postgres:dev
+          imagePullPolicy: IfNotPresent
+          name: postgres
+          ports:
+          - containerPort: 5432
+            name: postgres
+            protocol: TCP
+          resources: {}
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+          - mountPath: /var/lib/postgresql/data
+            name: postgres-data
+          - mountPath: /var/log/pg_log
+            name: postgres-logs
+        dnsPolicy: ClusterFirst
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+    updateStrategy:
+      rollingUpdate:
+        partition: 0
+      type: RollingUpdate
+    volumeClaimTemplates:
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: postgres-data
+      spec:
+        accessModes:
+        - ReadWriteOnce
+        resources:
+          requests:
+            storage: 10Gi
+        volumeMode: Filesystem
+      status:
+        phase: Pending
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: postgres-logs
+      spec:
+        accessModes:
+        - ReadWriteOnce
+        resources:
+          requests:
+            storage: 1Gi
+        volumeMode: Filesystem
+      status:
+        phase: Pending
+  status:
+    availableReplicas: 1
+    collisionCount: 0
+    currentReplicas: 1
+    currentRevision: postgres-7fbc6d7fc8
+    observedGeneration: 1
+    readyReplicas: 1
+    replicas: 1
+    updateRevision: postgres-7fbc6d7fc8
+    updatedReplicas: 1
+- apiVersion: apps/v1
+  kind: StatefulSet
+  metadata:
+    annotations:
+    creationTimestamp: "2026-12-10T18:21:23Z"
+    generation: 1
+    labels:
+      app: redis
+      tags.datadoghq.com/service: redis
+      tags.datadoghq.com/version: "6.2"
+      team: database
+    name: redis
+    namespace: storedog
+    resourceVersion: "1455"
+    uid: 4402724d-5d24-44b9-8f8e-9c29a4f4c595
+  spec:
+    persistentVolumeClaimRetentionPolicy:
+      whenDeleted: Retain
+      whenScaled: Retain
+    podManagementPolicy: OrderedReady
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: redis
+    serviceName: redis
+    template:
+      metadata:
+        annotations:
+          ad.datadoghq.com/redis.checks: |
+            {
+              "redisdb": {
+              "init_config": {},
+              "instances": [{"host":"%%host%%", "port":6379}]
+              }
+            }
+          ad.datadoghq.com/redis.logs: '[{"source": "redis"}]'
+        labels:
+          app: redis
+          tags.datadoghq.com/service: redis
+          tags.datadoghq.com/version: "6.2"
+          team: database
+      spec:
+        containers:
+        - image: redis:6.2-alpine
+          imagePullPolicy: IfNotPresent
+          name: redis
+          ports:
+          - containerPort: 6379
+            name: redis
+            protocol: TCP
+          resources: {}
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+          - mountPath: /data
+            name: redis-data
+        dnsPolicy: ClusterFirst
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+    updateStrategy:
+      rollingUpdate:
+        partition: 0
+      type: RollingUpdate
+    volumeClaimTemplates:
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: redis-data
+      spec:
+        accessModes:
+        - ReadWriteOnce
+        resources:
+          requests:
+            storage: 1Gi
+        volumeMode: Filesystem
+      status:
+        phase: Pending
+  status:
+    availableReplicas: 1
+    collisionCount: 0
+    currentReplicas: 1
+    currentRevision: redis-946f8584
+    observedGeneration: 1
+    readyReplicas: 1
+    replicas: 1
+    updateRevision: redis-946f8584
+    updatedReplicas: 1
+kind: List
+metadata:
+  resourceVersion: ""

@@ -1,0 +1,133 @@
+apiVersion: v1
+items:
+- apiVersion: v1
+  data:
+    featureFlags.config.json: |
+      [
+        {
+          "id": "1",
+          "name": "dbm",
+          "active": false
+        },
+        {
+          "id": "2",
+          "name": "error-tracking",
+          "active": false
+        },
+        {
+          "id": "3",
+          "name": "api-errors",
+          "active": false
+        },
+        {
+          "id": "4",
+          "name": "product-card-frustration",
+          "active": false
+        }
+      ]
+  kind: ConfigMap
+  metadata:
+    annotations:
+    creationTimestamp: "2026-12-10T18:21:22Z"
+    labels:
+      app: frontend
+      environment: development
+      managed-by: storedog
+      purpose: feature-flags
+      tier: application
+    name: feature-flags-config
+    namespace: storedog
+    resourceVersion: "1217"
+    uid: 900395f9-8ef5-404f-a0ef-5ee423379781
+- apiVersion: v1
+  data:
+    ca.crt: |
+      -----BEGIN CERTIFICATE-----
+      MIIBdzCCAR2gAwIBAgIBADAKBggqhkjOPQQDAjAjMSEwHwYDVQQDDBhrM3Mtc2Vy
+      dmVyLWNhQDE3OTY5MjYzNTUwHhcNMjYxMjEwMTcxMjM1WhcNMzYxMjA3MTcxMjM1
+      WjAjMSEwHwYDVQQDDBhrM3Mtc2VydmVyLWNhQDE3OTY5MjYzNTUwWTATBgcqhkjO
+      PQIBBggqhkjOPQMBBwNCAASMHdXc5QPGZ22Bj7xfaPfKTZWi0FCasy5PrSELCR0k
+      WsZUalX3lKXAle9IRiau/CPy4B9yV6I8MgXmCzZREkgvo0IwQDAOBgNVHQ8BAf8E
+      BAMCAqQwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQUXYnkr78eGfXN5qKHiCcM
+      iN+DZ4UwCgYIKoZIzj0EAwIDSAAwRQIgKcJGZ/8ptX0CVn0vAT6UjT2NgJgHm8YQ
+      ytacB5FZl3sCIQDVv6u92snj8Lm1+Cjnp4ED+LVa5hTXk0u7Wg11S5FXUA==
+      -----END CERTIFICATE-----
+  kind: ConfigMap
+  metadata:
+    annotations:
+      kubernetes.io/description: Contains a CA bundle that can be used to verify the
+        kube-apiserver when using internal endpoints such as the internal service
+        IP or kubernetes.default.svc. No other usage is guaranteed across distributions
+        of Kubernetes clusters.
+    creationTimestamp: "2026-12-10T18:17:56Z"
+    name: kube-root-ca.crt
+    namespace: storedog
+    resourceVersion: "1095"
+    uid: 4bb23667-63b1-465f-9644-3b2e1f5fc5d0
+- apiVersion: v1
+  data:
+    postgresql.conf: |
+      listen_addresses = '*'
+      max_connections = 200
+      shared_buffers = 128MB
+      dynamic_shared_memory_type = posix
+  kind: ConfigMap
+  metadata:
+    annotations:
+    creationTimestamp: "2026-12-10T18:21:22Z"
+    name: postgres-config
+    namespace: storedog
+    resourceVersion: "1218"
+    uid: f8c2d5f8-5c24-4375-93a5-89e104c41ce4
+- apiVersion: v1
+  data:
+    start-services.sh: |
+      #!/bin/sh
+
+      # Start cron as root
+      crond -f &
+
+      # Ensure data directory has correct permissions
+      chown -R postgres:postgres /var/lib/postgresql/data
+      chmod -R 0700 /var/lib/postgresql/data
+
+      # Switch to the postgres user and start PostgreSQL using the original entrypoint
+      exec su-exec postgres docker-entrypoint.sh "$@"
+  kind: ConfigMap
+  metadata:
+    annotations:
+    creationTimestamp: "2026-12-10T18:21:22Z"
+    name: postgres-scripts
+    namespace: storedog
+    resourceVersion: "1219"
+    uid: 13e7a928-c638-4c08-a683-cc2d863af6c9
+- apiVersion: v1
+  data:
+    DB_HOST: postgres
+    DB_POOL: "25"
+    DB_PORT: "5432"
+    DD_ENV: storedog-k8s
+    MAX_THREADS: "5"
+    NEXT_PUBLIC_ADS_ROUTE: /services/ads
+    NEXT_PUBLIC_DBM_ROUTE: /services/dbm
+    NEXT_PUBLIC_DD_VERSION_FRONTEND: 1.0.0
+    NEXT_PUBLIC_DISCOUNTS_ROUTE: /services/discounts
+    NEXT_PUBLIC_FRONTEND_API_ROUTE: http://service-proxy:80
+    NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN: service-proxy
+    NEXT_PUBLIC_SPREE_API_HOST: http://service-proxy/services/backend
+    NEXT_PUBLIC_SPREE_CLIENT_HOST: /services/backend
+    NEXT_PUBLIC_SPREE_IMAGE_HOST: /services/backend
+    POSTGRES_USER: postgres
+    RAILS_ENV: production
+    REDIS_URL: redis://redis:6379/0
+  kind: ConfigMap
+  metadata:
+    annotations:
+    creationTimestamp: "2026-12-10T18:21:22Z"
+    name: storedog-config
+    namespace: storedog
+    resourceVersion: "1220"
+    uid: 67d6dde5-8b56-45c5-b83f-0639759c5385
+kind: List
+metadata:
+  resourceVersion: ""

@@ -1,0 +1,1066 @@
+apiVersion: v1
+items:
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    annotations:
+      deployment.kubernetes.io/revision: "2"
+    creationTimestamp: "2026-12-10T18:21:23Z"
+    generation: 2
+    labels:
+      app: store-ads
+      team: advertisements
+    name: ads
+    namespace: storedog
+    resourceVersion: "31049"
+    uid: 03d9ad19-5a93-4f31-a663-9716f547dc35
+  spec:
+    progressDeadlineSeconds: 600
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: store-ads
+    strategy:
+      rollingUpdate:
+        maxSurge: 25%
+        maxUnavailable: 25%
+      type: RollingUpdate
+    template:
+      metadata:
+        annotations:
+          ad.datadoghq.com/ads.logs: '[{"source": "java"}]'
+          resource.opentelemetry.io/datadog.log.source: java
+          resource.opentelemetry.io/deployment.environment.name: storedog-k8s
+          resource.opentelemetry.io/service.name: store-ads
+          resource.opentelemetry.io/service.version: 1.0.0
+        labels:
+          admission.datadoghq.com/enabled: "false"
+          app: store-ads
+          team: advertisements
+      spec:
+        containers:
+        - env:
+          - name: POSTGRES_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                key: POSTGRES_PASSWORD
+                name: storedog-secrets
+          - name: POSTGRES_USER
+            valueFrom:
+              configMapKeyRef:
+                key: POSTGRES_USER
+                name: storedog-config
+          - name: POSTGRES_HOST
+            valueFrom:
+              configMapKeyRef:
+                key: DB_HOST
+                name: storedog-config
+          - name: DD_ENV
+            valueFrom:
+              configMapKeyRef:
+                key: DD_ENV
+                name: storedog-config
+          - name: DD_SERVICE
+            value: store-ads
+          - name: DD_VERSION
+            value: 1.0.0
+          - name: DD_RUNTIME_METRICS_ENABLED
+            value: "true"
+          - name: DD_PROFILING_ENABLED
+            value: "true"
+          - name: DD_PROFILING_ALLOCATION_ENABLED
+            value: "true"
+          - name: DD_PROFILING_TIMELINE_ENABLED
+            value: "true"
+          - name: OTEL_EXPORTER_OTLP_ENDPOINT
+            value: http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318
+          - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
+            value: delta
+          - name: OTEL_SEMCONV_STABILITY_OPT_IN
+            value: http,database,rpc,messaging
+          - name: OTEL_SERVICE_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
+          - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
+          - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
+          - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME
+            value: ads
+          - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.name
+          - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.uid
+          - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: spec.nodeName
+          - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.namespace
+          - name: OTEL_RESOURCE_ATTRIBUTES
+            value: deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION)
+          - name: OTEL_TRACES_EXPORTER
+            value: otlp
+          - name: DD_TRACE_OTEL_ENABLED
+            value: "true"
+          - name: DD_LOGS_OTEL_ENABLED
+            value: "true"
+          - name: DD_METRICS_OTEL_ENABLED
+            value: "true"
+          - name: DD_TRACE_OTEL_SEMANTICS_ENABLED
+            value: "true"
+          - name: DD_LOGS_INJECTION
+            value: "true"
+          - name: OTEL_TRACES_SPAN_METRICS_ENABLED
+            value: "false"
+          image: storedog-local/ads-java:dev-ddot
+          imagePullPolicy: IfNotPresent
+          name: ads
+          ports:
+          - containerPort: 3030
+            protocol: TCP
+          resources:
+            limits:
+              cpu: 400m
+              memory: 768Mi
+            requests:
+              cpu: 200m
+              memory: 256Mi
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+          - mountPath: /var/run/datadog
+            name: apmsocketpath
+        dnsPolicy: ClusterFirst
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+        volumes:
+        - hostPath:
+            path: /var/run/datadog/
+            type: ""
+          name: apmsocketpath
+  status:
+    availableReplicas: 1
+    conditions:
+    - lastTransitionTime: "2026-12-10T18:21:25Z"
+      lastUpdateTime: "2026-12-10T18:21:25Z"
+      message: Deployment has minimum availability.
+      reason: MinimumReplicasAvailable
+      status: "True"
+      type: Available
+    - lastTransitionTime: "2026-12-10T18:21:23Z"
+      lastUpdateTime: "2026-12-10T20:05:56Z"
+      message: ReplicaSet "ads-7b44d7c9cd" has successfully progressed.
+      reason: NewReplicaSetAvailable
+      status: "True"
+      type: Progressing
+    observedGeneration: 2
+    readyReplicas: 1
+    replicas: 1
+    terminatingReplicas: 0
+    updatedReplicas: 1
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    annotations:
+      deployment.kubernetes.io/revision: "1"
+    creationTimestamp: "2026-12-10T18:21:23Z"
+    generation: 1
+    labels:
+      app: store-backend
+      team: backend
+    name: backend
+    namespace: storedog
+    resourceVersion: "1489"
+    uid: 56677b91-b187-410d-96ca-b1f03e24059e
+  spec:
+    progressDeadlineSeconds: 600
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: store-backend
+    strategy:
+      rollingUpdate:
+        maxSurge: 25%
+        maxUnavailable: 25%
+      type: RollingUpdate
+    template:
+      metadata:
+        annotations:
+          ad.datadoghq.com/backend.logs: '[{"source": "ruby", "auto_multi_line_detection":
+            true}]'
+        labels:
+          app: store-backend
+          team: backend
+      spec:
+        containers:
+        - env:
+          - name: REDIS_URL
+            valueFrom:
+              configMapKeyRef:
+                key: REDIS_URL
+                name: storedog-config
+          - name: DB_HOST
+            valueFrom:
+              configMapKeyRef:
+                key: DB_HOST
+                name: storedog-config
+          - name: DB_PORT
+            valueFrom:
+              configMapKeyRef:
+                key: DB_PORT
+                name: storedog-config
+          - name: POSTGRES_USER
+            valueFrom:
+              configMapKeyRef:
+                key: POSTGRES_USER
+                name: storedog-config
+          - name: POSTGRES_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                key: POSTGRES_PASSWORD
+                name: storedog-secrets
+          - name: RAILS_ENV
+            valueFrom:
+              configMapKeyRef:
+                key: RAILS_ENV
+                name: storedog-config
+          - name: DB_POOL
+            valueFrom:
+              configMapKeyRef:
+                key: DB_POOL
+                name: storedog-config
+          - name: MAX_THREADS
+            valueFrom:
+              configMapKeyRef:
+                key: MAX_THREADS
+                name: storedog-config
+          - name: DD_ENV
+            valueFrom:
+              configMapKeyRef:
+                key: DD_ENV
+                name: storedog-config
+          - name: DD_SERVICE
+            value: store-backend
+          - name: DD_VERSION
+            value: 1.0.0
+          - name: DD_RUNTIME_METRICS_ENABLED
+            value: "true"
+          - name: DD_PROFILING_ENABLED
+            value: "true"
+          - name: DD_PROFILING_ALLOCATION_ENABLED
+            value: "true"
+          - name: DD_PROFILING_TIMELINE_ENABLED
+            value: "true"
+          image: storedog-local/backend:dev
+          imagePullPolicy: IfNotPresent
+          name: backend
+          ports:
+          - containerPort: 4000
+            protocol: TCP
+          resources:
+            limits:
+              cpu: 500m
+              memory: 1Gi
+            requests:
+              cpu: 250m
+              memory: 512Mi
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+          - mountPath: /var/run/datadog
+            name: apmsocketpath
+        dnsPolicy: ClusterFirst
+        initContainers:
+        - command:
+          - sh
+          - -c
+          - until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done;
+          image: busybox:1.37.0
+          imagePullPolicy: IfNotPresent
+          name: wait-for-db
+          resources: {}
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+        volumes:
+        - hostPath:
+            path: /var/run/datadog/
+            type: ""
+          name: apmsocketpath
+  status:
+    availableReplicas: 1
+    conditions:
+    - lastTransitionTime: "2026-12-10T18:21:34Z"
+      lastUpdateTime: "2026-12-10T18:21:34Z"
+      message: Deployment has minimum availability.
+      reason: MinimumReplicasAvailable
+      status: "True"
+      type: Available
+    - lastTransitionTime: "2026-12-10T18:21:23Z"
+      lastUpdateTime: "2026-12-10T18:21:34Z"
+      message: ReplicaSet "backend-66bb456999" has successfully progressed.
+      reason: NewReplicaSetAvailable
+      status: "True"
+      type: Progressing
+    observedGeneration: 1
+    readyReplicas: 1
+    replicas: 1
+    terminatingReplicas: 0
+    updatedReplicas: 1
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    annotations:
+      deployment.kubernetes.io/revision: "2"
+    creationTimestamp: "2026-12-10T18:21:23Z"
+    generation: 2
+    labels:
+      app: store-discounts
+      team: discounts
+    name: discounts
+    namespace: storedog
+    resourceVersion: "31295"
+    uid: 06c71374-47a5-40eb-89e0-be5953570d17
+  spec:
+    progressDeadlineSeconds: 600
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: store-discounts
+    strategy:
+      rollingUpdate:
+        maxSurge: 25%
+        maxUnavailable: 25%
+      type: RollingUpdate
+    template:
+      metadata:
+        annotations:
+          ad.datadoghq.com/discounts.logs: '[{"source": "python"}]'
+          resource.opentelemetry.io/datadog.log.source: python
+          resource.opentelemetry.io/deployment.environment.name: storedog-k8s
+          resource.opentelemetry.io/service.name: store-discounts
+          resource.opentelemetry.io/service.version: 1.0.0
+        labels:
+          admission.datadoghq.com/enabled: "false"
+          app: store-discounts
+          team: discounts
+      spec:
+        containers:
+        - env:
+          - name: POSTGRES_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                key: POSTGRES_PASSWORD
+                name: storedog-secrets
+          - name: POSTGRES_USER
+            valueFrom:
+              configMapKeyRef:
+                key: POSTGRES_USER
+                name: storedog-config
+          - name: POSTGRES_HOST
+            valueFrom:
+              configMapKeyRef:
+                key: DB_HOST
+                name: storedog-config
+          - name: DD_ENV
+            valueFrom:
+              configMapKeyRef:
+                key: DD_ENV
+                name: storedog-config
+          - name: DD_SERVICE
+            value: store-discounts
+          - name: DD_VERSION
+            value: 1.0.0
+          - name: DD_RUNTIME_METRICS_ENABLED
+            value: "true"
+          - name: DD_PROFILING_ENABLED
+            value: "true"
+          - name: DD_PROFILING_ALLOCATION_ENABLED
+            value: "true"
+          - name: DD_PROFILING_TIMELINE_ENABLED
+            value: "true"
+          - name: OTEL_EXPORTER_OTLP_ENDPOINT
+            value: http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318
+          - name: OTEL_EXPORTER_OTLP_PROTOCOL
+            value: http/protobuf
+          - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
+            value: delta
+          - name: OTEL_SEMCONV_STABILITY_OPT_IN
+            value: http,database,rpc,messaging
+          - name: OTEL_SERVICE_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
+          - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
+          - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
+          - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME
+            value: discounts
+          - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.name
+          - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.uid
+          - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: spec.nodeName
+          - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.namespace
+          - name: OTEL_RESOURCE_ATTRIBUTES
+            value: deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION)
+          - name: OTEL_TRACES_EXPORTER
+            value: otlp
+          - name: DD_TRACE_OTEL_ENABLED
+            value: "true"
+          - name: DD_LOGS_OTEL_ENABLED
+            value: "false"
+          - name: DD_METRICS_OTEL_ENABLED
+            value: "true"
+          - name: DD_TRACE_OTEL_SEMANTICS_ENABLED
+            value: "true"
+          - name: DD_LOGS_INJECTION
+            value: "true"
+          - name: OTEL_TRACES_SPAN_METRICS_ENABLED
+            value: "false"
+          image: storedog-local/discounts:dev-ddot
+          imagePullPolicy: IfNotPresent
+          name: discounts
+          ports:
+          - containerPort: 2814
+            protocol: TCP
+          resources:
+            limits:
+              cpu: 200m
+              memory: 256Mi
+            requests:
+              cpu: 100m
+              memory: 128Mi
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+          - mountPath: /var/run/datadog
+            name: apmsocketpath
+        dnsPolicy: ClusterFirst
+        initContainers:
+        - command:
+          - sh
+          - -c
+          - until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done;
+          image: busybox:1.37.0
+          imagePullPolicy: IfNotPresent
+          name: wait-for-db
+          resources: {}
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+        volumes:
+        - hostPath:
+            path: /var/run/datadog/
+            type: ""
+          name: apmsocketpath
+  status:
+    availableReplicas: 1
+    conditions:
+    - lastTransitionTime: "2026-12-10T18:21:34Z"
+      lastUpdateTime: "2026-12-10T18:21:34Z"
+      message: Deployment has minimum availability.
+      reason: MinimumReplicasAvailable
+      status: "True"
+      type: Available
+    - lastTransitionTime: "2026-12-10T18:21:23Z"
+      lastUpdateTime: "2026-12-10T20:08:44Z"
+      message: ReplicaSet "discounts-796c6788f6" has successfully progressed.
+      reason: NewReplicaSetAvailable
+      status: "True"
+      type: Progressing
+    observedGeneration: 2
+    readyReplicas: 1
+    replicas: 1
+    terminatingReplicas: 0
+    updatedReplicas: 1
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    annotations:
+      deployment.kubernetes.io/revision: "2"
+    creationTimestamp: "2026-12-10T18:21:23Z"
+    generation: 2
+    labels:
+      app: store-frontend-api
+      team: frontend
+    name: frontend
+    namespace: storedog
+    resourceVersion: "31369"
+    uid: a9f2dcba-e9ed-4073-9279-833fbd558af4
+  spec:
+    progressDeadlineSeconds: 600
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: store-frontend-api
+    strategy:
+      rollingUpdate:
+        maxSurge: 25%
+        maxUnavailable: 25%
+      type: RollingUpdate
+    template:
+      metadata:
+        annotations:
+          ad.datadoghq.com/frontend.logs: '[{"source": "nodejs", "auto_multi_line_detection":
+            true}]'
+          resource.opentelemetry.io/datadog.log.source: nodejs
+          resource.opentelemetry.io/deployment.environment.name: storedog-k8s
+          resource.opentelemetry.io/service.name: store-frontend-api
+          resource.opentelemetry.io/service.version: 1.0.0
+        labels:
+          admission.datadoghq.com/enabled: "false"
+          app: store-frontend-api
+          team: frontend
+      spec:
+        containers:
+        - command:
+          - npm
+          - run
+          - prod
+          env:
+          - name: NEXT_PUBLIC_ADS_ROUTE
+            valueFrom:
+              configMapKeyRef:
+                key: NEXT_PUBLIC_ADS_ROUTE
+                name: storedog-config
+          - name: NEXT_PUBLIC_DISCOUNTS_ROUTE
+            valueFrom:
+              configMapKeyRef:
+                key: NEXT_PUBLIC_DISCOUNTS_ROUTE
+                name: storedog-config
+          - name: NEXT_PUBLIC_DBM_ROUTE
+            valueFrom:
+              configMapKeyRef:
+                key: NEXT_PUBLIC_DBM_ROUTE
+                name: storedog-config
+          - name: NEXT_PUBLIC_FRONTEND_API_ROUTE
+            valueFrom:
+              configMapKeyRef:
+                key: NEXT_PUBLIC_FRONTEND_API_ROUTE
+                name: storedog-config
+          - name: NEXT_PUBLIC_SPREE_API_HOST
+            valueFrom:
+              configMapKeyRef:
+                key: NEXT_PUBLIC_SPREE_API_HOST
+                name: storedog-config
+          - name: NEXT_PUBLIC_SPREE_CLIENT_HOST
+            valueFrom:
+              configMapKeyRef:
+                key: NEXT_PUBLIC_SPREE_CLIENT_HOST
+                name: storedog-config
+          - name: NEXT_PUBLIC_SPREE_IMAGE_HOST
+            valueFrom:
+              configMapKeyRef:
+                key: NEXT_PUBLIC_SPREE_IMAGE_HOST
+                name: storedog-config
+          - name: NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN
+            valueFrom:
+              configMapKeyRef:
+                key: NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN
+                name: storedog-config
+          - name: NEXT_PUBLIC_DD_VERSION_FRONTEND
+            valueFrom:
+              configMapKeyRef:
+                key: NEXT_PUBLIC_DD_VERSION_FRONTEND
+                name: storedog-config
+          - name: NEXT_PUBLIC_DD_ENV
+            valueFrom:
+              configMapKeyRef:
+                key: DD_ENV
+                name: storedog-config
+          - name: NEXT_PUBLIC_DD_APPLICATION_ID
+            valueFrom:
+              secretKeyRef:
+                key: dd_application_id
+                name: datadog-secret
+          - name: NEXT_PUBLIC_DD_CLIENT_TOKEN
+            valueFrom:
+              secretKeyRef:
+                key: dd_client_token
+                name: datadog-secret
+          - name: DD_ENV
+            valueFrom:
+              configMapKeyRef:
+                key: DD_ENV
+                name: storedog-config
+          - name: DD_SERVICE
+            value: store-frontend-api
+          - name: DD_VERSION
+            valueFrom:
+              configMapKeyRef:
+                key: NEXT_PUBLIC_DD_VERSION_FRONTEND
+                name: storedog-config
+          - name: DD_RUNTIME_METRICS_ENABLED
+            value: "true"
+          - name: DD_PROFILING_ENABLED
+            value: "true"
+          - name: DD_PROFILING_ALLOCATION_ENABLED
+            value: "true"
+          - name: DD_PROFILING_TIMELINE_ENABLED
+            value: "true"
+          - name: OTEL_EXPORTER_OTLP_ENDPOINT
+            value: http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318
+          - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
+            value: delta
+          - name: OTEL_SEMCONV_STABILITY_OPT_IN
+            value: http,database,rpc,messaging
+          - name: OTEL_SERVICE_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
+          - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
+          - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
+          - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME
+            value: frontend
+          - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.name
+          - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.uid
+          - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: spec.nodeName
+          - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.namespace
+          - name: OTEL_RESOURCE_ATTRIBUTES
+            value: deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION)
+          - name: OTEL_TRACES_EXPORTER
+            value: otlp
+          - name: DD_TRACE_OTEL_ENABLED
+            value: "true"
+          - name: DD_LOGS_OTEL_ENABLED
+            value: "false"
+          - name: DD_METRICS_OTEL_ENABLED
+            value: "true"
+          - name: DD_TRACE_OTEL_SEMANTICS_ENABLED
+            value: "true"
+          - name: DD_LOGS_INJECTION
+            value: "true"
+          - name: OTEL_TRACES_SPAN_METRICS_ENABLED
+            value: "false"
+          image: storedog-local/frontend:dev-ddot
+          imagePullPolicy: IfNotPresent
+          livenessProbe:
+            failureThreshold: 5
+            httpGet:
+              path: /
+              port: 3000
+              scheme: HTTP
+            initialDelaySeconds: 40
+            periodSeconds: 30
+            successThreshold: 1
+            timeoutSeconds: 1
+          name: frontend
+          ports:
+          - containerPort: 3000
+            protocol: TCP
+          readinessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /
+              port: 3000
+              scheme: HTTP
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            successThreshold: 1
+            timeoutSeconds: 5
+          resources:
+            limits:
+              memory: 2Gi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+          - mountPath: /var/run/datadog
+            name: apmsocketpath
+          - mountPath: /app/featureFlags.config.json
+            name: feature-flags-config
+            subPath: featureFlags.config.json
+        dnsPolicy: ClusterFirst
+        initContainers:
+        - command:
+          - sh
+          - -c
+          - until nc -z backend 4000; do echo waiting for backend; sleep 2; done;
+          image: busybox:1.37.0
+          imagePullPolicy: IfNotPresent
+          name: wait-for-backend
+          resources: {}
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+        volumes:
+        - hostPath:
+            path: /var/run/datadog/
+            type: ""
+          name: apmsocketpath
+        - configMap:
+            defaultMode: 420
+            name: feature-flags-config
+          name: feature-flags-config
+  status:
+    availableReplicas: 1
+    conditions:
+    - lastTransitionTime: "2026-12-10T18:22:26Z"
+      lastUpdateTime: "2026-12-10T18:22:26Z"
+      message: Deployment has minimum availability.
+      reason: MinimumReplicasAvailable
+      status: "True"
+      type: Available
+    - lastTransitionTime: "2026-12-10T18:21:23Z"
+      lastUpdateTime: "2026-12-10T20:09:25Z"
+      message: ReplicaSet "frontend-668bfb7b5" has successfully progressed.
+      reason: NewReplicaSetAvailable
+      status: "True"
+      type: Progressing
+    observedGeneration: 2
+    readyReplicas: 1
+    replicas: 1
+    terminatingReplicas: 0
+    updatedReplicas: 1
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    annotations:
+      deployment.kubernetes.io/revision: "2"
+    creationTimestamp: "2026-12-10T18:21:23Z"
+    generation: 2
+    labels:
+      app: service-proxy
+      tags.datadoghq.com/service: service-proxy
+      tags.datadoghq.com/version: 1.28.0
+      team: edge
+    name: service-proxy
+    namespace: storedog
+    resourceVersion: "1780"
+    uid: 0216a52d-2450-432a-8cb5-e47d2e1815a1
+  spec:
+    progressDeadlineSeconds: 600
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: service-proxy
+    strategy:
+      rollingUpdate:
+        maxSurge: 25%
+        maxUnavailable: 25%
+      type: RollingUpdate
+    template:
+      metadata:
+        annotations:
+          ad.datadoghq.com/service-proxy.checks: |
+            {
+              "nginx": {
+                "init_config": {},
+                "instances": [{"nginx_status_url": "http://%%host%%:81/nginx_status/"}]
+              }
+            }
+          ad.datadoghq.com/service-proxy.logs: '[{"source": "nginx"}]'
+        labels:
+          app: service-proxy
+          tags.datadoghq.com/service: service-proxy
+          tags.datadoghq.com/version: 1.28.0
+          team: edge
+      spec:
+        containers:
+        - env:
+          - name: NGINX_RESOLVER
+            value: kube-dns.kube-system.svc.cluster.local
+          - name: ENABLE_SSL
+            value: "false"
+          - name: DD_ENV
+            valueFrom:
+              configMapKeyRef:
+                key: DD_ENV
+                name: storedog-config
+          - name: DD_SERVICE
+            value: service-proxy
+          - name: DD_VERSION
+            value: 1.28.0
+          - name: DD_TRACE_AGENT_URL
+            value: unix:///var/run/datadog/apm.socket
+          image: storedog-local/nginx:dev
+          imagePullPolicy: IfNotPresent
+          name: service-proxy
+          ports:
+          - containerPort: 80
+            protocol: TCP
+          - containerPort: 443
+            protocol: TCP
+          resources:
+            limits:
+              cpu: 200m
+              memory: 256Mi
+            requests:
+              cpu: 100m
+              memory: 128Mi
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+          - mountPath: /var/run/datadog
+            name: apmsocketpath
+        dnsPolicy: ClusterFirst
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+        volumes:
+        - hostPath:
+            path: /var/run/datadog/
+            type: ""
+          name: apmsocketpath
+  status:
+    availableReplicas: 1
+    conditions:
+    - lastTransitionTime: "2026-12-10T18:28:42Z"
+      lastUpdateTime: "2026-12-10T18:28:42Z"
+      message: Deployment has minimum availability.
+      reason: MinimumReplicasAvailable
+      status: "True"
+      type: Available
+    - lastTransitionTime: "2026-12-10T18:21:23Z"
+      lastUpdateTime: "2026-12-10T18:28:42Z"
+      message: ReplicaSet "service-proxy-5c8b6f558f" has successfully progressed.
+      reason: NewReplicaSetAvailable
+      status: "True"
+      type: Progressing
+    observedGeneration: 2
+    readyReplicas: 1
+    replicas: 1
+    terminatingReplicas: 0
+    updatedReplicas: 1
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    annotations:
+      deployment.kubernetes.io/revision: "1"
+    creationTimestamp: "2026-12-10T18:21:23Z"
+    generation: 1
+    labels:
+      app: store-worker
+      team: backend
+    name: worker
+    namespace: storedog
+    resourceVersion: "1497"
+    uid: 9faf566c-2fc8-4e57-a070-89f5b90f5103
+  spec:
+    progressDeadlineSeconds: 600
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: store-worker
+    strategy:
+      rollingUpdate:
+        maxSurge: 25%
+        maxUnavailable: 25%
+      type: RollingUpdate
+    template:
+      metadata:
+        annotations:
+          ad.datadoghq.com/worker.logs: '[{"source": "ruby", "auto_multi_line_detection":
+            true}]'
+        labels:
+          app: store-worker
+          team: backend
+      spec:
+        containers:
+        - command:
+          - bundle
+          - exec
+          - sidekiq
+          - -C
+          - config/sidekiq.yml
+          env:
+          - name: WORKER
+            value: "true"
+          - name: REDIS_URL
+            valueFrom:
+              configMapKeyRef:
+                key: REDIS_URL
+                name: storedog-config
+          - name: DB_HOST
+            valueFrom:
+              configMapKeyRef:
+                key: DB_HOST
+                name: storedog-config
+          - name: DB_PORT
+            valueFrom:
+              configMapKeyRef:
+                key: DB_PORT
+                name: storedog-config
+          - name: POSTGRES_USER
+            valueFrom:
+              configMapKeyRef:
+                key: POSTGRES_USER
+                name: storedog-config
+          - name: POSTGRES_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                key: POSTGRES_PASSWORD
+                name: storedog-secrets
+          - name: DB_POOL
+            valueFrom:
+              configMapKeyRef:
+                key: DB_POOL
+                name: storedog-config
+          - name: MAX_THREADS
+            valueFrom:
+              configMapKeyRef:
+                key: MAX_THREADS
+                name: storedog-config
+          - name: DD_ENV
+            valueFrom:
+              configMapKeyRef:
+                key: DD_ENV
+                name: storedog-config
+          - name: DD_SERVICE
+            value: store-worker
+          - name: DD_VERSION
+            value: 1.0.0
+          - name: DD_RUNTIME_METRICS_ENABLED
+            value: "true"
+          - name: DD_PROFILING_ENABLED
+            value: "true"
+          - name: DD_PROFILING_ALLOCATION_ENABLED
+            value: "true"
+          - name: DD_PROFILING_TIMELINE_ENABLED
+            value: "true"
+          image: storedog-local/backend:dev
+          imagePullPolicy: IfNotPresent
+          name: worker
+          resources:
+            limits:
+              cpu: "1"
+              memory: 2Gi
+            requests:
+              cpu: 250m
+              memory: 512Mi
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+          - mountPath: /var/run/datadog
+            name: apmsocketpath
+        dnsPolicy: ClusterFirst
+        initContainers:
+        - command:
+          - sh
+          - -c
+          - until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done;
+          image: busybox:1.37.0
+          imagePullPolicy: IfNotPresent
+          name: wait-for-db
+          resources: {}
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+        volumes:
+        - hostPath:
+            path: /var/run/datadog/
+            type: ""
+          name: apmsocketpath
+  status:
+    availableReplicas: 1
+    conditions:
+    - lastTransitionTime: "2026-12-10T18:21:34Z"
+      lastUpdateTime: "2026-12-10T18:21:34Z"
+      message: Deployment has minimum availability.
+      reason: MinimumReplicasAvailable
+      status: "True"
+      type: Available
+    - lastTransitionTime: "2026-12-10T18:21:23Z"
+      lastUpdateTime: "2026-12-10T18:21:34Z"
+      message: ReplicaSet "worker-795fdd46cf" has successfully progressed.
+      reason: NewReplicaSetAvailable
+      status: "True"
+      type: Progressing
+    observedGeneration: 1
+    readyReplicas: 1
+    replicas: 1
+    terminatingReplicas: 0
+    updatedReplicas: 1
+kind: List
+metadata:
+  resourceVersion: ""

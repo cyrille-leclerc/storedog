@@ -1,0 +1,2 @@
+NAME            	NAMESPACE	REVISION	UPDATED                             	STATUS  	CHART                  	APP VERSION
+datadog-operator	default  	1       	2026-12-10 19:16:45.766523 +0100 CET	deployed	datadog-operator-2.33.0	1.32.0     

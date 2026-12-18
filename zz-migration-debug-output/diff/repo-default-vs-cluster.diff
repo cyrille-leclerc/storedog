@@ -1,0 +1,43 @@
+diff -u -N /var/folders/jf/bxvwb91n25s81dr142tmqnl40000gp/T/LIVE-2234265427/apps.v1.Deployment.storedog.service-proxy /var/folders/jf/bxvwb91n25s81dr142tmqnl40000gp/T/MERGED-1207216807/apps.v1.Deployment.storedog.service-proxy
+--- /var/folders/jf/bxvwb91n25s81dr142tmqnl40000gp/T/LIVE-2234265427/apps.v1.Deployment.storedog.service-proxy	2026-12-10 20:50:52
++++ /var/folders/jf/bxvwb91n25s81dr142tmqnl40000gp/T/MERGED-1207216807/apps.v1.Deployment.storedog.service-proxy	2026-12-10 20:50:52
+@@ -6,7 +6,7 @@
+     kubectl.kubernetes.io/last-applied-configuration: |
+       {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{},"labels":{"app":"service-proxy","tags.datadoghq.com/service":"service-proxy","tags.datadoghq.com/version":"1.28.0","team":"edge"},"name":"service-proxy","namespace":"storedog"},"spec":{"replicas":1,"selector":{"matchLabels":{"app":"service-proxy"}},"template":{"metadata":{"annotations":{"ad.datadoghq.com/service-proxy.checks":"{\n  \"nginx\": {\n    \"init_config\": {},\n    \"instances\": [{\"nginx_status_url\": \"http://%%host%%:81/nginx_status/\"}]\n  }\n}\n","ad.datadoghq.com/service-proxy.logs":"[{\"source\": \"nginx\"}]"},"labels":{"app":"service-proxy","tags.datadoghq.com/service":"service-proxy","tags.datadoghq.com/version":"1.28.0","team":"edge"}},"spec":{"containers":[{"env":[{"name":"NGINX_RESOLVER","value":"kube-dns.kube-system.svc.cluster.local"},{"name":"ENABLE_SSL","value":"false"},{"name":"DD_ENV","valueFrom":{"configMapKeyRef":{"key":"DD_ENV","name":"storedog-config"}}},{"name":"DD_SERVICE","value":"service-proxy"},{"name":"DD_VERSION","value":"1.28.0"},{"name":"DD_TRACE_AGENT_URL","value":"unix:///var/run/datadog/apm.socket"}],"image":"storedog-local/nginx:dev","name":"service-proxy","ports":[{"containerPort":80},{"containerPort":443}],"resources":{"limits":{"cpu":"200m","memory":"256Mi"},"requests":{"cpu":"100m","memory":"128Mi"}},"volumeMounts":[{"mountPath":"/var/run/datadog","name":"apmsocketpath"}]}],"dnsPolicy":"ClusterFirstWithHostNet","hostNetwork":true,"volumes":[{"hostPath":{"path":"/var/run/datadog/"},"name":"apmsocketpath"}]}}}}
+   creationTimestamp: "2026-12-10T18:21:23Z"
+-  generation: 2
++  generation: 3
+   labels:
+     app: service-proxy
+     tags.datadoghq.com/service: service-proxy
+@@ -82,7 +82,8 @@
+         volumeMounts:
+         - mountPath: /var/run/datadog
+           name: apmsocketpath
+-      dnsPolicy: ClusterFirst
++      dnsPolicy: ClusterFirstWithHostNet
++      hostNetwork: true
+       restartPolicy: Always
+       schedulerName: default-scheduler
+       securityContext: {}
+diff -u -N /var/folders/jf/bxvwb91n25s81dr142tmqnl40000gp/T/LIVE-3442491333/apps.v1.Deployment.fake-traffic.puppeteer /var/folders/jf/bxvwb91n25s81dr142tmqnl40000gp/T/MERGED-2256532138/apps.v1.Deployment.fake-traffic.puppeteer
+--- /var/folders/jf/bxvwb91n25s81dr142tmqnl40000gp/T/LIVE-3442491333/apps.v1.Deployment.fake-traffic.puppeteer	2026-12-10 20:50:52
++++ /var/folders/jf/bxvwb91n25s81dr142tmqnl40000gp/T/MERGED-2256532138/apps.v1.Deployment.fake-traffic.puppeteer	2026-12-10 20:50:52
+@@ -6,7 +6,7 @@
+     kubectl.kubernetes.io/last-applied-configuration: |
+       {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{},"labels":{"app":"puppeteer","team":"frontend"},"name":"puppeteer","namespace":"fake-traffic"},"spec":{"replicas":1,"selector":{"matchLabels":{"app":"puppeteer"}},"template":{"metadata":{"labels":{"app":"puppeteer","team":"frontend"}},"spec":{"containers":[{"env":[{"name":"STOREDOG_URL","value":"http://service-proxy.storedog.svc.cluster.local"},{"name":"PUPPETEER_TIMEOUT","value":"30000"},{"name":"SKIP_SESSION_CLOSE","value":"false"}],"image":"storedog-local/puppeteer:dev","name":"puppeteer","resources":{"limits":{"cpu":"500m","memory":"2Gi"},"requests":{"cpu":"250m","memory":"1Gi"}},"securityContext":{"capabilities":{"add":["SYS_ADMIN"]}},"volumeMounts":[{"mountPath":"/dev/shm","name":"dshm"}]}],"volumes":[{"emptyDir":{"medium":"Memory","sizeLimit":"4Gi"},"name":"dshm"}]}}}}
+   creationTimestamp: "2026-12-10T18:28:47Z"
+-  generation: 2
++  generation: 3
+   labels:
+     app: puppeteer
+     team: frontend
+@@ -16,7 +16,7 @@
+   uid: 12e2cd49-6513-473f-903b-9d2a2d0bbd71
+ spec:
+   progressDeadlineSeconds: 600
+-  replicas: 0
++  replicas: 1
+   revisionHistoryLimit: 10
+   selector:
+     matchLabels:

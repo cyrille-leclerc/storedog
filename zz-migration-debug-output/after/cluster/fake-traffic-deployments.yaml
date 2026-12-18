@@ -1,0 +1,162 @@
+apiVersion: v1
+items:
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    annotations:
+      deployment.kubernetes.io/revision: "1"
+    creationTimestamp: "2026-12-10T20:08:07Z"
+    generation: 1
+    labels:
+      app: curl-traffic
+    name: curl-traffic
+    namespace: fake-traffic
+    resourceVersion: "31203"
+    uid: 80821cdd-2121-41d7-bbce-31f66bbe763a
+  spec:
+    progressDeadlineSeconds: 600
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: curl-traffic
+    strategy:
+      rollingUpdate:
+        maxSurge: 25%
+        maxUnavailable: 25%
+      type: RollingUpdate
+    template:
+      metadata:
+        labels:
+          app: curl-traffic
+      spec:
+        containers:
+        - command:
+          - sh
+          - -c
+          - while true; do for p in / /products /services/backend/api/v2/storefront/products
+            /services/backend/api/v2/storefront/taxons /services/ads/ads /services/ads/banners/1.jpg
+            /services/discounts/discount; do curl -s -o /dev/null -w "%{http_code}
+            $p\n" "http://service-proxy.storedog.svc.cluster.local$p"; done; sleep
+            2; done
+          image: curlimages/curl:8.17.0
+          imagePullPolicy: IfNotPresent
+          name: curl
+          resources: {}
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+        dnsPolicy: ClusterFirst
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+  status:
+    availableReplicas: 1
+    conditions:
+    - lastTransitionTime: "2026-12-10T20:08:10Z"
+      lastUpdateTime: "2026-12-10T20:08:10Z"
+      message: Deployment has minimum availability.
+      reason: MinimumReplicasAvailable
+      status: "True"
+      type: Available
+    - lastTransitionTime: "2026-12-10T20:08:07Z"
+      lastUpdateTime: "2026-12-10T20:08:10Z"
+      message: ReplicaSet "curl-traffic-6468fff5c4" has successfully progressed.
+      reason: NewReplicaSetAvailable
+      status: "True"
+      type: Progressing
+    observedGeneration: 1
+    readyReplicas: 1
+    replicas: 1
+    terminatingReplicas: 0
+    updatedReplicas: 1
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    annotations:
+      deployment.kubernetes.io/revision: "2"
+    creationTimestamp: "2026-12-10T18:28:47Z"
+    generation: 5
+    labels:
+      app: puppeteer
+      team: frontend
+    name: puppeteer
+    namespace: fake-traffic
+    resourceVersion: "31230"
+    uid: 12e2cd49-6513-473f-903b-9d2a2d0bbd71
+  spec:
+    progressDeadlineSeconds: 600
+    replicas: 0
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: puppeteer
+    strategy:
+      rollingUpdate:
+        maxSurge: 25%
+        maxUnavailable: 25%
+      type: RollingUpdate
+    template:
+      metadata:
+        labels:
+          app: puppeteer
+          team: frontend
+      spec:
+        containers:
+        - env:
+          - name: STOREDOG_URL
+            value: http://service-proxy.storedog.svc.cluster.local
+          - name: PUPPETEER_TIMEOUT
+            value: "30000"
+          - name: SKIP_SESSION_CLOSE
+            value: "false"
+          image: storedog-local/puppeteer:dev
+          imagePullPolicy: IfNotPresent
+          name: puppeteer
+          resources:
+            limits:
+              cpu: 500m
+              ephemeral-storage: 2Gi
+              memory: 2Gi
+            requests:
+              cpu: 250m
+              ephemeral-storage: 256Mi
+              memory: 1Gi
+          securityContext:
+            capabilities:
+              add:
+              - SYS_ADMIN
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+          - mountPath: /dev/shm
+            name: dshm
+        dnsPolicy: ClusterFirst
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+        volumes:
+        - emptyDir:
+            medium: Memory
+            sizeLimit: 4Gi
+          name: dshm
+  status:
+    conditions:
+    - lastTransitionTime: "2026-12-10T18:28:47Z"
+      lastUpdateTime: "2026-12-10T20:05:49Z"
+      message: ReplicaSet "puppeteer-86cfbc7c" has successfully progressed.
+      reason: NewReplicaSetAvailable
+      status: "True"
+      type: Progressing
+    - lastTransitionTime: "2026-12-10T20:06:57Z"
+      lastUpdateTime: "2026-12-10T20:06:57Z"
+      message: Deployment has minimum availability.
+      reason: MinimumReplicasAvailable
+      status: "True"
+      type: Available
+    observedGeneration: 5
+    terminatingReplicas: 0
+kind: List
+metadata:
+  resourceVersion: ""
