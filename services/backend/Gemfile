@@ -98,7 +98,8 @@ gem 'net-imap'
 # JSON log formatter
 gem 'lograge'
 
-# monitoring
-gem 'datadog', '~> 2.42.0', require: 'datadog/auto_instrument'
-# needed for runtime metrics
-gem 'dogstatsd-ruby', '~> 5.7.1', require: 'datadog/statsd'
+# monitoring: upstream OpenTelemetry SDK for Ruby, configured in config/initializers/opentelemetry.rb. The
+# OpenTelemetry Operator has no injection for Ruby (ADAPT-EXISTING-CONFIG.md S-14, S-15).
+gem 'opentelemetry-sdk', '~> 1.10.0'
+gem 'opentelemetry-exporter-otlp', '~> 0.32.0'
+gem 'opentelemetry-instrumentation-all', '~> 0.85.0'

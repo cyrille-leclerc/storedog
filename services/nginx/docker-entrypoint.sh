@@ -60,6 +60,25 @@ fi
 
 export SSL_LISTEN_BLOCK
 
+# nginx OpenTelemetry module settings, from the OTEL_* variables of the container. The module exports OTLP over
+# gRPC only, to host:port without a scheme: NGINX_OTEL_EXPORTER_ENDPOINT. Without it, tracing stays off.
+if [ -n "${NGINX_OTEL_EXPORTER_ENDPOINT:-}" ]; then
+    {
+        echo "otel_exporter { endpoint ${NGINX_OTEL_EXPORTER_ENDPOINT}; }"
+        echo "otel_service_name ${OTEL_SERVICE_NAME:-service-proxy};"
+        # Trace the requests, except the scrapes of stub_status (status.conf, port 81) by the nginx receiver of the
+        # daemon OpenTelemetry Collector
+        echo "map \$server_port \$otel_trace_enabled { 81 off; default on; }"
+        echo "otel_trace \$otel_trace_enabled;"
+        # Continue the trace of the incoming request, and propagate W3C trace context to the upstream services
+        echo "otel_trace_context propagate;"
+        # OTEL_RESOURCE_ATTRIBUTES: key=value pairs separated by commas, as otel_resource_attr directives
+        echo "${OTEL_RESOURCE_ATTRIBUTES:-}" | tr ',' '\n' | while IFS='=' read -r key value; do
+            if [ -n "$key" ]; then echo "otel_resource_attr ${key} \"${value}\";"; fi
+        done
+    } > /etc/nginx/conf.d/otel.conf
+fi
+
 # Substitute all relevant variables in the template and output the final config
 envsubst '$NGINX_RESOLVER $ADS_A_UPSTREAM $ADS_B_UPSTREAM $UPSTREAM_CONFIG $ADS_SERVICE_B_BLOCK $SSL_LISTEN_BLOCK' < /etc/nginx/conf.d/default.conf.template > /etc/nginx/conf.d/default.conf
 

@@ -1,0 +1,653 @@
+diff --color -ru zz-migration-debug-output/before/repo-rendered/deployments-ads.yaml zz-migration-debug-output/after/storedog-app-rendered/deployments-ads.yaml
+--- zz-migration-debug-output/before/repo-rendered/deployments-ads.yaml	2026-12-21 15:27:05
++++ zz-migration-debug-output/after/storedog-app-rendered/deployments-ads.yaml	2026-12-21 15:56:56
+@@ -27,19 +27,28 @@
+       labels:
+         app: store-ads
+         team: advertisements
++        # No Datadog SDK injection by the Datadog Cluster Agent's Admission Controller (O-05)
++        admission.datadoghq.com/enabled: "false"
+       annotations:
+-        ad.datadoghq.com/ads.logs: '[{"source": "java"}]'
++        # Upstream OpenTelemetry SDK injected by the OpenTelemetry Operator (O-05, O-07)
++        instrumentation.opentelemetry.io/inject-java: opentelemetry-operator-system/opentelemetry-kube-stack
++        # Service identity, read by k8s_attributes in the OpenTelemetry Collectors and by the SDK (C-03, S-08).
++        # It replaces DD_SERVICE, DD_ENV, and DD_VERSION (S-15).
++        resource.opentelemetry.io/service.name: store-ads
++        resource.opentelemetry.io/service.version: "1.0.0"
++        resource.opentelemetry.io/deployment.environment.name: storedog-upstream
++        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/ads.logs (C-03)
++        resource.opentelemetry.io/datadog.log.source: java
+     spec:
+-      volumes:
+-        - name: apmsocketpath
+-          hostPath:
+-            path: /var/run/datadog/
+       containers:
+         - name: ads
+-          image: storedog-local/ads-java:dev
++          image: storedog-local/ads-java:otel
+           ports:
+             - containerPort: 3030
+           env:
++            # Logs: the daemon OpenTelemetry Collector tails the standard output, so the SDK doesn't also export them (S-10, S-14)
++            - name: OTEL_LOGS_EXPORTER
++              value: none
+             - name: POSTGRES_PASSWORD
+               valueFrom:
+                 secretKeyRef:
+@@ -55,23 +64,6 @@
+                 configMapKeyRef:
+                   name: storedog-config
+                   key: DB_HOST
+-            - name: DD_ENV
+-              valueFrom:
+-                configMapKeyRef:
+-                  name: storedog-config
+-                  key: DD_ENV
+-            - name: DD_SERVICE
+-              value: store-ads
+-            - name: DD_VERSION
+-              value: 1.0.0
+-            - name: DD_RUNTIME_METRICS_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_ALLOCATION_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_TIMELINE_ENABLED
+-              value: "true"
+           resources:
+             requests:
+               memory: "256Mi"
+@@ -79,6 +71,3 @@
+             limits:
+               memory: "512Mi"
+               cpu: "400m"
+-          volumeMounts:
+-            - name: apmsocketpath
+-              mountPath: /var/run/datadog
+diff --color -ru zz-migration-debug-output/before/repo-rendered/deployments-backend.yaml zz-migration-debug-output/after/storedog-app-rendered/deployments-backend.yaml
+--- zz-migration-debug-output/before/repo-rendered/deployments-backend.yaml	2026-12-21 15:27:05
++++ zz-migration-debug-output/after/storedog-app-rendered/deployments-backend.yaml	2026-12-21 15:56:56
+@@ -27,23 +27,73 @@
+       labels:
+         app: store-backend
+         team: backend
++        # No Datadog SDK injection by the Datadog Cluster Agent's Admission Controller (O-05)
++        admission.datadoghq.com/enabled: "false"
+       annotations:
+-        ad.datadoghq.com/backend.logs: '[{"source": "ruby", "auto_multi_line_detection": true}]'
++        # Service identity, read by k8s_attributes in the OpenTelemetry Collectors and by the SDK (C-03, S-08).
++        # It replaces DD_SERVICE, DD_ENV, and DD_VERSION (S-15).
++        resource.opentelemetry.io/service.name: store-backend
++        resource.opentelemetry.io/service.version: "1.0.0"
++        resource.opentelemetry.io/deployment.environment.name: storedog-upstream
++        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/backend.logs (C-03)
++        resource.opentelemetry.io/datadog.log.source: ruby
+     spec:
+-      volumes:
+-        - name: apmsocketpath
+-          hostPath:
+-            path: /var/run/datadog/
+       initContainers:
+         - name: wait-for-db
+           image: busybox:1.37.0
+           command: ['sh', '-c', 'until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done;']
+       containers:
+         - name: backend
+-          image: storedog-local/backend:dev
++          image: storedog-local/backend:otel
+           ports:
+             - containerPort: 4000
+           env:
++            ## OpenTelemetry SDK configuration, without the OpenTelemetry Operator (S-08)
++            - name: OTEL_EXPORTER_OTLP_ENDPOINT
++              value: http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318
++            - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
++              value: delta
++            - name: OTEL_SEMCONV_STABILITY_OPT_IN
++              value: http,database,rpc,messaging
++            - name: OTEL_PROPAGATORS
++              value: tracecontext,baggage
++            - name: OTEL_SERVICE_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
++            - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
++            - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
++            # Must equal this container's name in the pod spec: the downward API can't read it.
++            - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME
++              value: backend
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.name
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.uid
++            - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: spec.nodeName
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.namespace
++            # k8s.cluster.name: set by the OpenTelemetry Collectors (C-10)
++            - name: OTEL_RESOURCE_ATTRIBUTES
++              value: deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION)
++            # Logs: the daemon OpenTelemetry Collector tails the standard output, so the SDK doesn't also export them (S-10, S-14)
++            - name: OTEL_LOGS_EXPORTER
++              value: none
+             - name: REDIS_URL
+               valueFrom:
+                 configMapKeyRef:
+@@ -84,23 +134,6 @@
+                 configMapKeyRef:
+                   name: storedog-config
+                   key: MAX_THREADS
+-            - name: DD_ENV
+-              valueFrom:
+-                configMapKeyRef:
+-                  name: storedog-config
+-                  key: DD_ENV
+-            - name: DD_SERVICE
+-              value: store-backend
+-            - name: DD_VERSION
+-              value: 1.0.0
+-            - name: DD_RUNTIME_METRICS_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_ALLOCATION_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_TIMELINE_ENABLED
+-              value: "true"
+           resources:
+             requests:
+               memory: "512Mi"
+@@ -108,6 +141,3 @@
+             limits:
+               memory: "1Gi"
+               cpu: "500m"
+-          volumeMounts:
+-            - name: apmsocketpath
+-              mountPath: /var/run/datadog
+diff --color -ru zz-migration-debug-output/before/repo-rendered/deployments-discounts.yaml zz-migration-debug-output/after/storedog-app-rendered/deployments-discounts.yaml
+--- zz-migration-debug-output/before/repo-rendered/deployments-discounts.yaml	2026-12-21 15:27:05
++++ zz-migration-debug-output/after/storedog-app-rendered/deployments-discounts.yaml	2026-12-21 15:56:56
+@@ -27,23 +27,35 @@
+       labels:
+         app: store-discounts
+         team: discounts
++        # No Datadog SDK injection by the Datadog Cluster Agent's Admission Controller (O-05)
++        admission.datadoghq.com/enabled: "false"
+       annotations:
+-        ad.datadoghq.com/discounts.logs: '[{"source": "python"}]'
++        # Upstream OpenTelemetry SDK injected by the OpenTelemetry Operator (O-05, O-07)
++        instrumentation.opentelemetry.io/inject-python: opentelemetry-operator-system/opentelemetry-kube-stack
++        # Service identity, read by k8s_attributes in the OpenTelemetry Collectors and by the SDK (C-03, S-08).
++        # It replaces DD_SERVICE, DD_ENV, and DD_VERSION (S-15).
++        resource.opentelemetry.io/service.name: store-discounts
++        resource.opentelemetry.io/service.version: "1.0.0"
++        resource.opentelemetry.io/deployment.environment.name: storedog-upstream
++        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/discounts.logs (C-03)
++        resource.opentelemetry.io/datadog.log.source: python
+     spec:
+-      volumes:
+-        - name: apmsocketpath
+-          hostPath:
+-            path: /var/run/datadog/
+       initContainers:
+         - name: wait-for-db
+           image: busybox:1.37.0
+           command: ['sh', '-c', 'until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done;']
+       containers:
+         - name: discounts
+-          image: storedog-local/discounts:dev
++          image: storedog-local/discounts:otel
+           ports:
+             - containerPort: 2814
+           env:
++            # Logs: the daemon OpenTelemetry Collector tails the standard output, so the SDK doesn't also export them (S-10, S-14)
++            - name: OTEL_LOGS_EXPORTER
++              value: none
++            # Adds the trace context to the log records of Python's logging module (replaces ddtrace's patch(logging=True))
++            - name: OTEL_PYTHON_LOG_CORRELATION
++              value: "true"
+             - name: POSTGRES_PASSWORD
+               valueFrom:
+                 secretKeyRef:
+@@ -59,23 +71,6 @@
+                 configMapKeyRef:
+                   name: storedog-config
+                   key: DB_HOST
+-            - name: DD_ENV
+-              valueFrom:
+-                configMapKeyRef:
+-                  name: storedog-config
+-                  key: DD_ENV
+-            - name: DD_SERVICE
+-              value: store-discounts
+-            - name: DD_VERSION
+-              value: 1.0.0
+-            - name: DD_RUNTIME_METRICS_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_ALLOCATION_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_TIMELINE_ENABLED
+-              value: "true"
+           resources:
+             requests:
+               memory: "128Mi"
+@@ -83,6 +78,3 @@
+             limits:
+               memory: "256Mi"
+               cpu: "200m"
+-          volumeMounts:
+-            - name: apmsocketpath
+-              mountPath: /var/run/datadog
+diff --color -ru zz-migration-debug-output/before/repo-rendered/deployments-frontend.yaml zz-migration-debug-output/after/storedog-app-rendered/deployments-frontend.yaml
+--- zz-migration-debug-output/before/repo-rendered/deployments-frontend.yaml	2026-12-21 15:27:05
++++ zz-migration-debug-output/after/storedog-app-rendered/deployments-frontend.yaml	2026-12-21 15:56:56
+@@ -27,13 +27,20 @@
+       labels:
+         app: store-frontend-api
+         team: frontend
++        # No Datadog SDK injection by the Datadog Cluster Agent's Admission Controller (O-05)
++        admission.datadoghq.com/enabled: "false"
+       annotations:
+-        ad.datadoghq.com/frontend.logs: '[{"source": "nodejs", "auto_multi_line_detection": true}]'
++        # Upstream OpenTelemetry SDK injected by the OpenTelemetry Operator (O-05, O-07)
++        instrumentation.opentelemetry.io/inject-nodejs: opentelemetry-operator-system/opentelemetry-kube-stack
++        # Service identity, read by k8s_attributes in the OpenTelemetry Collectors and by the SDK (C-03, S-08).
++        # It replaces DD_SERVICE, DD_ENV, and DD_VERSION (S-15).
++        resource.opentelemetry.io/service.name: store-frontend-api
++        resource.opentelemetry.io/service.version: "1.0.0"
++        resource.opentelemetry.io/deployment.environment.name: storedog-upstream
++        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/frontend.logs (C-03)
++        resource.opentelemetry.io/datadog.log.source: nodejs
+     spec:
+       volumes:
+-        - name: apmsocketpath
+-          hostPath:
+-            path: /var/run/datadog/
+         - name: feature-flags-config
+           configMap:
+             name: feature-flags-config
+@@ -43,11 +50,17 @@
+           command: ['sh', '-c', 'until nc -z backend 4000; do echo waiting for backend; sleep 2; done;']
+       containers:
+         - name: frontend
+-          image: storedog-local/frontend:dev
++          image: storedog-local/frontend:otel
+           ports:
+             - containerPort: 3000
+-          command: ["npm", "run", "prod"]
++          # Same steps as "npm run prod" of package.json, without its NODE_OPTIONS, which would replace the --require of
++          # the upstream OpenTelemetry SDK for Node.js that the OpenTelemetry Operator injects in NODE_OPTIONS (S-15).
++          # Kubernetes expands $(NODE_OPTIONS) from the container's environment. next build runs without the SDK.
++          command: ["sh", "-c", "NODE_OPTIONS= npx next build && NODE_OPTIONS=\"$(NODE_OPTIONS) --require next-logger\" exec npx next start"]
+           env:
++            # Logs: the daemon OpenTelemetry Collector tails the standard output, so the SDK doesn't also export them (S-10, S-14)
++            - name: OTEL_LOGS_EXPORTER
++              value: none
+             - name: NEXT_PUBLIC_ADS_ROUTE
+               valueFrom:
+                 configMapKeyRef:
+@@ -108,26 +121,6 @@
+                 secretKeyRef:
+                   name: datadog-secret
+                   key: dd_client_token
+-            - name: DD_ENV
+-              valueFrom:
+-                configMapKeyRef:
+-                  name: storedog-config
+-                  key: DD_ENV
+-            - name: DD_SERVICE
+-              value: store-frontend-api
+-            - name: DD_VERSION
+-              valueFrom:
+-                configMapKeyRef:
+-                  name: storedog-config
+-                  key: NEXT_PUBLIC_DD_VERSION_FRONTEND
+-            - name: DD_RUNTIME_METRICS_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_ALLOCATION_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_TIMELINE_ENABLED
+-              value: "true"
+           resources:
+             requests:
+               memory: "256Mi"
+@@ -135,8 +128,6 @@
+             limits:
+               memory: "2Gi"
+           volumeMounts:
+-            - name: apmsocketpath
+-              mountPath: /var/run/datadog
+             - name: feature-flags-config
+               mountPath: /app/featureFlags.config.json
+               subPath: featureFlags.config.json
+diff --color -ru zz-migration-debug-output/before/repo-rendered/deployments-nginx.yaml zz-migration-debug-output/after/storedog-app-rendered/deployments-nginx.yaml
+--- zz-migration-debug-output/before/repo-rendered/deployments-nginx.yaml	2026-12-21 15:27:05
++++ zz-migration-debug-output/after/storedog-app-rendered/deployments-nginx.yaml	2026-12-21 15:56:56
+@@ -21,8 +21,6 @@
+   labels:
+     app: service-proxy
+     team: edge
+-    tags.datadoghq.com/service: service-proxy
+-    tags.datadoghq.com/version: 1.28.0
+ spec:
+   replicas: 1
+   selector:
+@@ -33,46 +31,72 @@
+       labels:
+         app: service-proxy
+         team: edge
+-        tags.datadoghq.com/service: service-proxy
+-        tags.datadoghq.com/version: 1.28.0
++        # No Datadog SDK injection by the Datadog Cluster Agent's Admission Controller (O-05)
++        admission.datadoghq.com/enabled: "false"
+       annotations:
+-        ad.datadoghq.com/service-proxy.logs: '[{"source": "nginx"}]'
+-        ad.datadoghq.com/service-proxy.checks: |
+-          {
+-            "nginx": {
+-              "init_config": {},
+-              "instances": [{"nginx_status_url": "http://%%host%%:81/nginx_status/"}]
+-            }
+-          }
++        # Service identity, read by k8s_attributes in the OpenTelemetry Collectors and by the SDK (C-03, S-08).
++        # It replaces DD_SERVICE, DD_ENV, and DD_VERSION (S-15).
++        resource.opentelemetry.io/service.name: service-proxy
++        resource.opentelemetry.io/service.version: "1.28.0"
++        resource.opentelemetry.io/deployment.environment.name: storedog-upstream
++        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/service-proxy.logs (C-03)
++        resource.opentelemetry.io/datadog.log.source: nginx
++        # nginx metrics: the nginx receiver of the daemon OpenTelemetry Collector scrapes stub_status on port 81, in
++        # place of the Datadog Agent check (C-12, k8s-manifests/opentelemetry/values.yaml)
+     spec:
+       hostNetwork: true
+       dnsPolicy: ClusterFirstWithHostNet
+-      volumes:
+-        - name: apmsocketpath
+-          hostPath:
+-            path: /var/run/datadog/
+       containers:
+         - name: service-proxy
+-          image: storedog-local/nginx:dev
++          image: storedog-local/nginx:otel
+           ports:
+             - containerPort: 80
+             - containerPort: 443
+           env:
++            ## OpenTelemetry configuration of the nginx OpenTelemetry module, without the OpenTelemetry Operator (S-08):
++            ## services/nginx/docker-entrypoint.sh reads OTEL_SERVICE_NAME, OTEL_RESOURCE_ATTRIBUTES, and
++            ## NGINX_OTEL_EXPORTER_ENDPOINT. The module propagates W3C trace context (otel_trace_context propagate).
++            - name: OTEL_SERVICE_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
++            - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
++            - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
++            # Must equal this container's name in the pod spec: the downward API can't read it.
++            - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME
++              value: service-proxy
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.name
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.uid
++            - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: spec.nodeName
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.namespace
++            # k8s.cluster.name: set by the OpenTelemetry Collectors (C-10)
++            - name: OTEL_RESOURCE_ATTRIBUTES
++              value: deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION)
++            # The nginx OpenTelemetry module exports traces over OTLP/gRPC only, to host:port (services/nginx/docker-entrypoint.sh)
++            - name: NGINX_OTEL_EXPORTER_ENDPOINT
++              value: opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4317
+             - name: NGINX_RESOLVER
+               value: "kube-dns.kube-system.svc.cluster.local"
+             - name: ENABLE_SSL
+               value: "false"
+-            - name: DD_ENV
+-              valueFrom:
+-                configMapKeyRef:
+-                  name: storedog-config
+-                  key: DD_ENV
+-            - name: DD_SERVICE
+-              value: service-proxy
+-            - name: DD_VERSION
+-              value: 1.28.0
+-            - name: DD_TRACE_AGENT_URL
+-              value: 'unix:///var/run/datadog/apm.socket'
+           resources:
+             requests:
+               memory: "128Mi"
+@@ -80,6 +104,3 @@
+             limits:
+               memory: "256Mi"
+               cpu: "200m"
+-          volumeMounts:
+-            - name: apmsocketpath
+-              mountPath: /var/run/datadog
+diff --color -ru zz-migration-debug-output/before/repo-rendered/deployments-worker.yaml zz-migration-debug-output/after/storedog-app-rendered/deployments-worker.yaml
+--- zz-migration-debug-output/before/repo-rendered/deployments-worker.yaml	2026-12-21 15:27:05
++++ zz-migration-debug-output/after/storedog-app-rendered/deployments-worker.yaml	2026-12-21 15:56:56
+@@ -15,22 +15,72 @@
+       labels:
+         app: store-worker
+         team: backend
++        # No Datadog SDK injection by the Datadog Cluster Agent's Admission Controller (O-05)
++        admission.datadoghq.com/enabled: "false"
+       annotations:
+-        ad.datadoghq.com/worker.logs: '[{"source": "ruby", "auto_multi_line_detection": true}]'
++        # Service identity, read by k8s_attributes in the OpenTelemetry Collectors and by the SDK (C-03, S-08).
++        # It replaces DD_SERVICE, DD_ENV, and DD_VERSION (S-15).
++        resource.opentelemetry.io/service.name: store-worker
++        resource.opentelemetry.io/service.version: "1.0.0"
++        resource.opentelemetry.io/deployment.environment.name: storedog-upstream
++        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/worker.logs (C-03)
++        resource.opentelemetry.io/datadog.log.source: ruby
+     spec:
+-      volumes:
+-        - name: apmsocketpath
+-          hostPath:
+-            path: /var/run/datadog/
+       initContainers:
+         - name: wait-for-db
+           image: busybox:1.37.0
+           command: ['sh', '-c', 'until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done;']
+       containers:
+         - name: worker
+-          image: storedog-local/backend:dev
++          image: storedog-local/backend:otel
+           command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]
+           env:
++            ## OpenTelemetry SDK configuration, without the OpenTelemetry Operator (S-08)
++            - name: OTEL_EXPORTER_OTLP_ENDPOINT
++              value: http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318
++            - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
++              value: delta
++            - name: OTEL_SEMCONV_STABILITY_OPT_IN
++              value: http,database,rpc,messaging
++            - name: OTEL_PROPAGATORS
++              value: tracecontext,baggage
++            - name: OTEL_SERVICE_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
++            - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
++            - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
++            # Must equal this container's name in the pod spec: the downward API can't read it.
++            - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME
++              value: worker
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.name
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.uid
++            - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: spec.nodeName
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.namespace
++            # k8s.cluster.name: set by the OpenTelemetry Collectors (C-10)
++            - name: OTEL_RESOURCE_ATTRIBUTES
++              value: deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION)
++            # Logs: the daemon OpenTelemetry Collector tails the standard output, so the SDK doesn't also export them (S-10, S-14)
++            - name: OTEL_LOGS_EXPORTER
++              value: none
+             - name: WORKER
+               value: "true"
+             - name: REDIS_URL
+@@ -68,23 +118,6 @@
+                 configMapKeyRef:
+                   name: storedog-config
+                   key: MAX_THREADS
+-            - name: DD_ENV
+-              valueFrom:
+-                configMapKeyRef:
+-                  name: storedog-config
+-                  key: DD_ENV
+-            - name: DD_SERVICE
+-              value: store-worker
+-            - name: DD_VERSION
+-              value: 1.0.0
+-            - name: DD_RUNTIME_METRICS_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_ALLOCATION_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_TIMELINE_ENABLED
+-              value: "true"
+           resources:
+             requests:
+               memory: "512Mi"
+@@ -92,6 +125,3 @@
+             limits:
+               memory: "2Gi"
+               cpu: "1000m"
+-          volumeMounts:
+-            - name: apmsocketpath
+-              mountPath: /var/run/datadog
+diff --color -ru zz-migration-debug-output/before/repo-rendered/statefulsets-postgres.yaml zz-migration-debug-output/after/storedog-app-rendered/statefulsets-postgres.yaml
+--- zz-migration-debug-output/before/repo-rendered/statefulsets-postgres.yaml	2026-12-21 15:27:05
++++ zz-migration-debug-output/after/storedog-app-rendered/statefulsets-postgres.yaml	2026-12-21 15:56:56
+@@ -17,8 +17,6 @@
+   labels:
+     app: store-db
+     team: database
+-    tags.datadoghq.com/service: store-db
+-    tags.datadoghq.com/version: "15.0"
+ spec:
+   serviceName: postgres
+   replicas: 1
+@@ -30,21 +28,18 @@
+       labels:
+         app: store-db
+         team: database
+-        tags.datadoghq.com/service: store-db
+-        tags.datadoghq.com/version: "15.0"
+       annotations:
+-        ad.datadoghq.com/postgres.logs: '[{"source": "postgresql", "auto_multi_line_detection": true}]'
+-        ad.datadoghq.com/postgres.checks: |
+-          {
+-            "postgres": {
+-            "init_config": {},
+-            "instances": [{"host":"%%host%%", "port":5432, "username":"datadog", "password":"datadog"}]
+-            }
+-          }
++        # Service identity of the logs, read by k8s_attributes, in place of the tags.datadoghq.com labels (C-03)
++        resource.opentelemetry.io/service.name: store-db
++        resource.opentelemetry.io/service.version: "15.0"
++        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/postgres.logs (C-03)
++        resource.opentelemetry.io/datadog.log.source: postgresql
++        # Metrics: the postgresql receiver of the daemon OpenTelemetry Collector, in place of the Datadog Agent check (C-12,
++        # k8s-manifests/opentelemetry/values.yaml)
+     spec:
+       containers:
+         - name: postgres
+-          image: storedog-local/postgres:dev
++          image: storedog-local/postgres:otel
+           ports:
+             - containerPort: 5432
+               name: postgres
+diff --color -ru zz-migration-debug-output/before/repo-rendered/statefulsets-redis.yaml zz-migration-debug-output/after/storedog-app-rendered/statefulsets-redis.yaml
+--- zz-migration-debug-output/before/repo-rendered/statefulsets-redis.yaml	2026-12-21 15:27:05
++++ zz-migration-debug-output/after/storedog-app-rendered/statefulsets-redis.yaml	2026-12-21 15:56:56
+@@ -17,8 +17,6 @@
+   labels:
+     app: redis
+     team: database
+-    tags.datadoghq.com/service: redis
+-    tags.datadoghq.com/version: "6.2"
+ spec:
+   serviceName: redis
+   replicas: 1
+@@ -30,17 +28,14 @@
+       labels:
+         app: redis
+         team: database
+-        tags.datadoghq.com/service: redis
+-        tags.datadoghq.com/version: "6.2"
+       annotations:
+-        ad.datadoghq.com/redis.logs: '[{"source": "redis"}]'
+-        ad.datadoghq.com/redis.checks: |
+-          {
+-            "redisdb": {
+-            "init_config": {},
+-            "instances": [{"host":"%%host%%", "port":6379}]
+-            }
+-          }
++        # Service identity of the logs, read by k8s_attributes, in place of the tags.datadoghq.com labels (C-03)
++        resource.opentelemetry.io/service.name: redis
++        resource.opentelemetry.io/service.version: "6.2"
++        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/redis.logs (C-03)
++        resource.opentelemetry.io/datadog.log.source: redis
++        # Metrics: the redis receiver of the daemon OpenTelemetry Collector, in place of the Datadog Agent check (C-12,
++        # k8s-manifests/opentelemetry/values.yaml)
+     spec:
+       containers:
+         - name: redis

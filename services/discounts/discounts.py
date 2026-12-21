@@ -1,6 +1,4 @@
-from ddtrace import patch
 import json_log_formatter
-from ddtrace import tracer
 import traceback
 import logging
 from models import Discount, DiscountType, db
@@ -19,7 +17,8 @@ import re
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-patch(logging=True)
+# Trace and log correlation: the upstream OpenTelemetry SDK for Python adds the trace context to the log records
+# with OTEL_PYTHON_LOG_CORRELATION=true (k8s-manifests/storedog-app/deployments/discounts.yaml).
 
 formatter = json_log_formatter.VerboseJSONFormatter()
 json_handler = logging.StreamHandler(sys.stdout)

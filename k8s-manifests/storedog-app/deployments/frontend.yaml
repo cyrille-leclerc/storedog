@@ -27,13 +27,20 @@ spec:
       labels:
         app: store-frontend-api
         team: frontend
+        # No Datadog SDK injection by the Datadog Cluster Agent's Admission Controller (O-05)
+        admission.datadoghq.com/enabled: "false"
       annotations:
-        ad.datadoghq.com/frontend.logs: '[{"source": "nodejs", "auto_multi_line_detection": true}]'
+        # Upstream OpenTelemetry SDK injected by the OpenTelemetry Operator (O-05, O-07)
+        instrumentation.opentelemetry.io/inject-nodejs: opentelemetry-operator-system/opentelemetry-kube-stack
+        # Service identity, read by k8s_attributes in the OpenTelemetry Collectors and by the SDK (C-03, S-08).
+        # It replaces DD_SERVICE, DD_ENV, and DD_VERSION (S-15).
+        resource.opentelemetry.io/service.name: store-frontend-api
+        resource.opentelemetry.io/service.version: "${NEXT_PUBLIC_DD_VERSION_FRONTEND}"
+        resource.opentelemetry.io/deployment.environment.name: ${DD_ENV}
+        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/frontend.logs (C-03)
+        resource.opentelemetry.io/datadog.log.source: nodejs
     spec:
       volumes:
-        - name: apmsocketpath
-          hostPath:
-            path: /var/run/datadog/
         - name: feature-flags-config
           configMap:
             name: feature-flags-config
@@ -46,8 +53,14 @@ spec:
           image: ${REGISTRY_URL}/frontend:${SD_TAG}
           ports:
             - containerPort: 3000
-          command: ["npm", "run", "prod"]
+          # Same steps as "npm run prod" of package.json, without its NODE_OPTIONS, which would replace the --require of
+          # the upstream OpenTelemetry SDK for Node.js that the OpenTelemetry Operator injects in NODE_OPTIONS (S-15).
+          # Kubernetes expands $(NODE_OPTIONS) from the container's environment. next build runs without the SDK.
+          command: ["sh", "-c", "NODE_OPTIONS= npx next build && NODE_OPTIONS=\"$(NODE_OPTIONS) --require next-logger\" exec npx next start"]
           env:
+            # Logs: the daemon OpenTelemetry Collector tails the standard output, so the SDK doesn't also export them (S-10, S-14)
+            - name: OTEL_LOGS_EXPORTER
+              value: none
             - name: NEXT_PUBLIC_ADS_ROUTE
               valueFrom:
                 configMapKeyRef:
@@ -108,26 +121,6 @@ spec:
                 secretKeyRef:
                   name: datadog-secret
                   key: dd_client_token
-            - name: DD_ENV
-              valueFrom:
-                configMapKeyRef:
-                  name: storedog-config
-                  key: DD_ENV
-            - name: DD_SERVICE
-              value: store-frontend-api
-            - name: DD_VERSION
-              valueFrom:
-                configMapKeyRef:
-                  name: storedog-config
-                  key: NEXT_PUBLIC_DD_VERSION_FRONTEND
-            - name: DD_RUNTIME_METRICS_ENABLED
-              value: "true"
-            - name: DD_PROFILING_ENABLED
-              value: "true"
-            - name: DD_PROFILING_ALLOCATION_ENABLED
-              value: "true"
-            - name: DD_PROFILING_TIMELINE_ENABLED
-              value: "true"
           resources:
             requests:
               memory: "256Mi"
@@ -135,8 +128,6 @@ spec:
             limits:
               memory: "2Gi"
           volumeMounts:
-            - name: apmsocketpath
-              mountPath: /var/run/datadog
             - name: feature-flags-config
               mountPath: /app/featureFlags.config.json
               subPath: featureFlags.config.json

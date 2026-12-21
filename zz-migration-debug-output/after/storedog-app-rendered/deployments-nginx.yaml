@@ -1,0 +1,106 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: service-proxy
+spec:
+  type: ClusterIP
+  ports:
+    - port: 80
+      targetPort: 80
+      name: http
+    - port: 443
+      targetPort: 443
+      name: https
+  selector:
+    app: service-proxy
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: service-proxy
+  labels:
+    app: service-proxy
+    team: edge
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: service-proxy
+  template:
+    metadata:
+      labels:
+        app: service-proxy
+        team: edge
+        # No Datadog SDK injection by the Datadog Cluster Agent's Admission Controller (O-05)
+        admission.datadoghq.com/enabled: "false"
+      annotations:
+        # Service identity, read by k8s_attributes in the OpenTelemetry Collectors and by the SDK (C-03, S-08).
+        # It replaces DD_SERVICE, DD_ENV, and DD_VERSION (S-15).
+        resource.opentelemetry.io/service.name: service-proxy
+        resource.opentelemetry.io/service.version: "1.28.0"
+        resource.opentelemetry.io/deployment.environment.name: storedog-upstream
+        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/service-proxy.logs (C-03)
+        resource.opentelemetry.io/datadog.log.source: nginx
+        # nginx metrics: the nginx receiver of the daemon OpenTelemetry Collector scrapes stub_status on port 81, in
+        # place of the Datadog Agent check (C-12, k8s-manifests/opentelemetry/values.yaml)
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      containers:
+        - name: service-proxy
+          image: storedog-local/nginx:otel
+          ports:
+            - containerPort: 80
+            - containerPort: 443
+          env:
+            ## OpenTelemetry configuration of the nginx OpenTelemetry module, without the OpenTelemetry Operator (S-08):
+            ## services/nginx/docker-entrypoint.sh reads OTEL_SERVICE_NAME, OTEL_RESOURCE_ATTRIBUTES, and
+            ## NGINX_OTEL_EXPORTER_ENDPOINT. The module propagates W3C trace context (otel_trace_context propagate).
+            - name: OTEL_SERVICE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
+            - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
+            - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
+            # Must equal this container's name in the pod spec: the downward API can't read it.
+            - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME
+              value: service-proxy
+            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.uid
+            - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            # k8s.cluster.name: set by the OpenTelemetry Collectors (C-10)
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION)
+            # The nginx OpenTelemetry module exports traces over OTLP/gRPC only, to host:port (services/nginx/docker-entrypoint.sh)
+            - name: NGINX_OTEL_EXPORTER_ENDPOINT
+              value: opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4317
+            - name: NGINX_RESOLVER
+              value: "kube-dns.kube-system.svc.cluster.local"
+            - name: ENABLE_SSL
+              value: "false"
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "200m"

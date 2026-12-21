@@ -1,0 +1,26 @@
+# Cluster-only traffic generator, in place of puppeteer (amd64-only image, crashes under QEMU on this arm64 node).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: curl-traffic
+  namespace: fake-traffic
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: curl-traffic}}
+  template:
+    metadata: {labels: {app: curl-traffic}}
+    spec:
+      containers:
+        - name: curl
+          image: curlimages/curl:8.17.0
+          command: ["sh", "-c"]
+          args:
+            - |
+              B=http://service-proxy.storedog.svc.cluster.local
+              while true; do
+                for p in / /products /products/cool-bits /cart /services/ads/ads /services/discounts/discount \
+                         /services/backend/api/v2/storefront/products /services/backend/api/v2/storefront/taxons; do
+                  curl -s -o /dev/null -w "%{http_code} $p\n" --max-time 120 "$B$p"
+                done
+                sleep 2
+              done

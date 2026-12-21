@@ -1,0 +1,1998 @@
+diff --git a/k8s-manifests/storedog-app/deployments/ads.yaml b/k8s-manifests/storedog-app/deployments/ads.yaml
+index d75eedd5..2a7631e2 100644
+--- a/k8s-manifests/storedog-app/deployments/ads.yaml
++++ b/k8s-manifests/storedog-app/deployments/ads.yaml
+@@ -27,19 +27,28 @@ spec:
+       labels:
+         app: store-ads
+         team: advertisements
++        # No Datadog SDK injection by the Datadog Cluster Agent's Admission Controller (O-05)
++        admission.datadoghq.com/enabled: "false"
+       annotations:
+-        ad.datadoghq.com/ads.logs: '[{"source": "java"}]'
++        # Upstream OpenTelemetry SDK injected by the OpenTelemetry Operator (O-05, O-07)
++        instrumentation.opentelemetry.io/inject-java: opentelemetry-operator-system/opentelemetry-kube-stack
++        # Service identity, read by k8s_attributes in the OpenTelemetry Collectors and by the SDK (C-03, S-08).
++        # It replaces DD_SERVICE, DD_ENV, and DD_VERSION (S-15).
++        resource.opentelemetry.io/service.name: store-ads
++        resource.opentelemetry.io/service.version: "${DD_VERSION_ADS}"
++        resource.opentelemetry.io/deployment.environment.name: ${DD_ENV}
++        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/ads.logs (C-03)
++        resource.opentelemetry.io/datadog.log.source: java
+     spec:
+-      volumes:
+-        - name: apmsocketpath
+-          hostPath:
+-            path: /var/run/datadog/
+       containers:
+         - name: ads
+           image: ${REGISTRY_URL}/ads-java:${SD_TAG}
+           ports:
+             - containerPort: 3030
+           env:
++            # Logs: the daemon OpenTelemetry Collector tails the standard output, so the SDK doesn't also export them (S-10, S-14)
++            - name: OTEL_LOGS_EXPORTER
++              value: none
+             - name: POSTGRES_PASSWORD
+               valueFrom:
+                 secretKeyRef:
+@@ -55,23 +64,6 @@ spec:
+                 configMapKeyRef:
+                   name: storedog-config
+                   key: DB_HOST
+-            - name: DD_ENV
+-              valueFrom:
+-                configMapKeyRef:
+-                  name: storedog-config
+-                  key: DD_ENV
+-            - name: DD_SERVICE
+-              value: store-ads
+-            - name: DD_VERSION
+-              value: ${DD_VERSION_ADS}
+-            - name: DD_RUNTIME_METRICS_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_ALLOCATION_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_TIMELINE_ENABLED
+-              value: "true"
+           resources:
+             requests:
+               memory: "256Mi"
+@@ -79,6 +71,3 @@ spec:
+             limits:
+               memory: "512Mi"
+               cpu: "400m"
+-          volumeMounts:
+-            - name: apmsocketpath
+-              mountPath: /var/run/datadog
+diff --git a/k8s-manifests/storedog-app/deployments/backend.yaml b/k8s-manifests/storedog-app/deployments/backend.yaml
+index d278f596..728f52c6 100644
+--- a/k8s-manifests/storedog-app/deployments/backend.yaml
++++ b/k8s-manifests/storedog-app/deployments/backend.yaml
+@@ -27,13 +27,17 @@ spec:
+       labels:
+         app: store-backend
+         team: backend
++        # No Datadog SDK injection by the Datadog Cluster Agent's Admission Controller (O-05)
++        admission.datadoghq.com/enabled: "false"
+       annotations:
+-        ad.datadoghq.com/backend.logs: '[{"source": "ruby", "auto_multi_line_detection": true}]'
++        # Service identity, read by k8s_attributes in the OpenTelemetry Collectors and by the SDK (C-03, S-08).
++        # It replaces DD_SERVICE, DD_ENV, and DD_VERSION (S-15).
++        resource.opentelemetry.io/service.name: store-backend
++        resource.opentelemetry.io/service.version: "${DD_VERSION_BACKEND}"
++        resource.opentelemetry.io/deployment.environment.name: ${DD_ENV}
++        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/backend.logs (C-03)
++        resource.opentelemetry.io/datadog.log.source: ruby
+     spec:
+-      volumes:
+-        - name: apmsocketpath
+-          hostPath:
+-            path: /var/run/datadog/
+       initContainers:
+         - name: wait-for-db
+           image: busybox:1.37.0
+@@ -44,6 +48,52 @@ spec:
+           ports:
+             - containerPort: 4000
+           env:
++            ## OpenTelemetry SDK configuration, without the OpenTelemetry Operator (S-08)
++            - name: OTEL_EXPORTER_OTLP_ENDPOINT
++              value: http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318
++            - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
++              value: delta
++            - name: OTEL_SEMCONV_STABILITY_OPT_IN
++              value: http,database,rpc,messaging
++            - name: OTEL_PROPAGATORS
++              value: tracecontext,baggage
++            - name: OTEL_SERVICE_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
++            - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
++            - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
++            # Must equal this container's name in the pod spec: the downward API can't read it.
++            - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME
++              value: backend
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.name
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.uid
++            - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: spec.nodeName
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.namespace
++            # k8s.cluster.name: set by the OpenTelemetry Collectors (C-10)
++            - name: OTEL_RESOURCE_ATTRIBUTES
++              value: deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION)
++            # Logs: the daemon OpenTelemetry Collector tails the standard output, so the SDK doesn't also export them (S-10, S-14)
++            - name: OTEL_LOGS_EXPORTER
++              value: none
+             - name: REDIS_URL
+               valueFrom:
+                 configMapKeyRef:
+@@ -84,23 +134,6 @@ spec:
+                 configMapKeyRef:
+                   name: storedog-config
+                   key: MAX_THREADS
+-            - name: DD_ENV
+-              valueFrom:
+-                configMapKeyRef:
+-                  name: storedog-config
+-                  key: DD_ENV
+-            - name: DD_SERVICE
+-              value: store-backend
+-            - name: DD_VERSION
+-              value: ${DD_VERSION_BACKEND}
+-            - name: DD_RUNTIME_METRICS_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_ALLOCATION_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_TIMELINE_ENABLED
+-              value: "true"
+           resources:
+             requests:
+               memory: "512Mi"
+@@ -108,6 +141,3 @@ spec:
+             limits:
+               memory: "1Gi"
+               cpu: "500m"
+-          volumeMounts:
+-            - name: apmsocketpath
+-              mountPath: /var/run/datadog
+diff --git a/k8s-manifests/storedog-app/deployments/discounts.yaml b/k8s-manifests/storedog-app/deployments/discounts.yaml
+index f28e1ab4..4d6290f6 100644
+--- a/k8s-manifests/storedog-app/deployments/discounts.yaml
++++ b/k8s-manifests/storedog-app/deployments/discounts.yaml
+@@ -27,13 +27,19 @@ spec:
+       labels:
+         app: store-discounts
+         team: discounts
++        # No Datadog SDK injection by the Datadog Cluster Agent's Admission Controller (O-05)
++        admission.datadoghq.com/enabled: "false"
+       annotations:
+-        ad.datadoghq.com/discounts.logs: '[{"source": "python"}]'
++        # Upstream OpenTelemetry SDK injected by the OpenTelemetry Operator (O-05, O-07)
++        instrumentation.opentelemetry.io/inject-python: opentelemetry-operator-system/opentelemetry-kube-stack
++        # Service identity, read by k8s_attributes in the OpenTelemetry Collectors and by the SDK (C-03, S-08).
++        # It replaces DD_SERVICE, DD_ENV, and DD_VERSION (S-15).
++        resource.opentelemetry.io/service.name: store-discounts
++        resource.opentelemetry.io/service.version: "${DD_VERSION_DISCOUNTS}"
++        resource.opentelemetry.io/deployment.environment.name: ${DD_ENV}
++        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/discounts.logs (C-03)
++        resource.opentelemetry.io/datadog.log.source: python
+     spec:
+-      volumes:
+-        - name: apmsocketpath
+-          hostPath:
+-            path: /var/run/datadog/
+       initContainers:
+         - name: wait-for-db
+           image: busybox:1.37.0
+@@ -44,6 +50,12 @@ spec:
+           ports:
+             - containerPort: 2814
+           env:
++            # Logs: the daemon OpenTelemetry Collector tails the standard output, so the SDK doesn't also export them (S-10, S-14)
++            - name: OTEL_LOGS_EXPORTER
++              value: none
++            # Adds the trace context to the log records of Python's logging module (replaces ddtrace's patch(logging=True))
++            - name: OTEL_PYTHON_LOG_CORRELATION
++              value: "true"
+             - name: POSTGRES_PASSWORD
+               valueFrom:
+                 secretKeyRef:
+@@ -59,23 +71,6 @@ spec:
+                 configMapKeyRef:
+                   name: storedog-config
+                   key: DB_HOST
+-            - name: DD_ENV
+-              valueFrom:
+-                configMapKeyRef:
+-                  name: storedog-config
+-                  key: DD_ENV
+-            - name: DD_SERVICE
+-              value: store-discounts
+-            - name: DD_VERSION
+-              value: ${DD_VERSION_DISCOUNTS}
+-            - name: DD_RUNTIME_METRICS_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_ALLOCATION_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_TIMELINE_ENABLED
+-              value: "true"
+           resources:
+             requests:
+               memory: "128Mi"
+@@ -83,6 +78,3 @@ spec:
+             limits:
+               memory: "256Mi"
+               cpu: "200m"
+-          volumeMounts:
+-            - name: apmsocketpath
+-              mountPath: /var/run/datadog
+diff --git a/k8s-manifests/storedog-app/deployments/frontend.yaml b/k8s-manifests/storedog-app/deployments/frontend.yaml
+index 0a64ec5e..c87d30c8 100644
+--- a/k8s-manifests/storedog-app/deployments/frontend.yaml
++++ b/k8s-manifests/storedog-app/deployments/frontend.yaml
+@@ -27,13 +27,20 @@ spec:
+       labels:
+         app: store-frontend-api
+         team: frontend
++        # No Datadog SDK injection by the Datadog Cluster Agent's Admission Controller (O-05)
++        admission.datadoghq.com/enabled: "false"
+       annotations:
+-        ad.datadoghq.com/frontend.logs: '[{"source": "nodejs", "auto_multi_line_detection": true}]'
++        # Upstream OpenTelemetry SDK injected by the OpenTelemetry Operator (O-05, O-07)
++        instrumentation.opentelemetry.io/inject-nodejs: opentelemetry-operator-system/opentelemetry-kube-stack
++        # Service identity, read by k8s_attributes in the OpenTelemetry Collectors and by the SDK (C-03, S-08).
++        # It replaces DD_SERVICE, DD_ENV, and DD_VERSION (S-15).
++        resource.opentelemetry.io/service.name: store-frontend-api
++        resource.opentelemetry.io/service.version: "${NEXT_PUBLIC_DD_VERSION_FRONTEND}"
++        resource.opentelemetry.io/deployment.environment.name: ${DD_ENV}
++        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/frontend.logs (C-03)
++        resource.opentelemetry.io/datadog.log.source: nodejs
+     spec:
+       volumes:
+-        - name: apmsocketpath
+-          hostPath:
+-            path: /var/run/datadog/
+         - name: feature-flags-config
+           configMap:
+             name: feature-flags-config
+@@ -46,8 +53,14 @@ spec:
+           image: ${REGISTRY_URL}/frontend:${SD_TAG}
+           ports:
+             - containerPort: 3000
+-          command: ["npm", "run", "prod"]
++          # Same steps as "npm run prod" of package.json, without its NODE_OPTIONS, which would replace the --require of
++          # the upstream OpenTelemetry SDK for Node.js that the OpenTelemetry Operator injects in NODE_OPTIONS (S-15).
++          # Kubernetes expands $(NODE_OPTIONS) from the container's environment. next build runs without the SDK.
++          command: ["sh", "-c", "NODE_OPTIONS= npx next build && NODE_OPTIONS=\"$(NODE_OPTIONS) --require next-logger\" exec npx next start"]
+           env:
++            # Logs: the daemon OpenTelemetry Collector tails the standard output, so the SDK doesn't also export them (S-10, S-14)
++            - name: OTEL_LOGS_EXPORTER
++              value: none
+             - name: NEXT_PUBLIC_ADS_ROUTE
+               valueFrom:
+                 configMapKeyRef:
+@@ -108,26 +121,6 @@ spec:
+                 secretKeyRef:
+                   name: datadog-secret
+                   key: dd_client_token
+-            - name: DD_ENV
+-              valueFrom:
+-                configMapKeyRef:
+-                  name: storedog-config
+-                  key: DD_ENV
+-            - name: DD_SERVICE
+-              value: store-frontend-api
+-            - name: DD_VERSION
+-              valueFrom:
+-                configMapKeyRef:
+-                  name: storedog-config
+-                  key: NEXT_PUBLIC_DD_VERSION_FRONTEND
+-            - name: DD_RUNTIME_METRICS_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_ALLOCATION_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_TIMELINE_ENABLED
+-              value: "true"
+           resources:
+             requests:
+               memory: "256Mi"
+@@ -135,8 +128,6 @@ spec:
+             limits:
+               memory: "2Gi"
+           volumeMounts:
+-            - name: apmsocketpath
+-              mountPath: /var/run/datadog
+             - name: feature-flags-config
+               mountPath: /app/featureFlags.config.json
+               subPath: featureFlags.config.json
+diff --git a/k8s-manifests/storedog-app/deployments/nginx.yaml b/k8s-manifests/storedog-app/deployments/nginx.yaml
+index cee72ba0..fdf4f3f9 100644
+--- a/k8s-manifests/storedog-app/deployments/nginx.yaml
++++ b/k8s-manifests/storedog-app/deployments/nginx.yaml
+@@ -21,8 +21,6 @@ metadata:
+   labels:
+     app: service-proxy
+     team: edge
+-    tags.datadoghq.com/service: service-proxy
+-    tags.datadoghq.com/version: ${DD_VERSION_NGINX}
+ spec:
+   replicas: 1
+   selector:
+@@ -33,24 +31,21 @@ spec:
+       labels:
+         app: service-proxy
+         team: edge
+-        tags.datadoghq.com/service: service-proxy
+-        tags.datadoghq.com/version: ${DD_VERSION_NGINX}
++        # No Datadog SDK injection by the Datadog Cluster Agent's Admission Controller (O-05)
++        admission.datadoghq.com/enabled: "false"
+       annotations:
+-        ad.datadoghq.com/service-proxy.logs: '[{"source": "nginx"}]'
+-        ad.datadoghq.com/service-proxy.checks: |
+-          {
+-            "nginx": {
+-              "init_config": {},
+-              "instances": [{"nginx_status_url": "http://%%host%%:81/nginx_status/"}]
+-            }
+-          }
++        # Service identity, read by k8s_attributes in the OpenTelemetry Collectors and by the SDK (C-03, S-08).
++        # It replaces DD_SERVICE, DD_ENV, and DD_VERSION (S-15).
++        resource.opentelemetry.io/service.name: service-proxy
++        resource.opentelemetry.io/service.version: "${DD_VERSION_NGINX}"
++        resource.opentelemetry.io/deployment.environment.name: ${DD_ENV}
++        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/service-proxy.logs (C-03)
++        resource.opentelemetry.io/datadog.log.source: nginx
++        # nginx metrics: the nginx receiver of the daemon OpenTelemetry Collector scrapes stub_status on port 81, in
++        # place of the Datadog Agent check (C-12, k8s-manifests/opentelemetry/values.yaml)
+     spec:
+       hostNetwork: true
+       dnsPolicy: ClusterFirstWithHostNet
+-      volumes:
+-        - name: apmsocketpath
+-          hostPath:
+-            path: /var/run/datadog/
+       containers:
+         - name: service-proxy
+           image: ${REGISTRY_URL}/nginx:${SD_TAG}
+@@ -58,21 +53,50 @@ spec:
+             - containerPort: 80
+             - containerPort: 443
+           env:
++            ## OpenTelemetry configuration of the nginx OpenTelemetry module, without the OpenTelemetry Operator (S-08):
++            ## services/nginx/docker-entrypoint.sh reads OTEL_SERVICE_NAME, OTEL_RESOURCE_ATTRIBUTES, and
++            ## NGINX_OTEL_EXPORTER_ENDPOINT. The module propagates W3C trace context (otel_trace_context propagate).
++            - name: OTEL_SERVICE_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
++            - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
++            - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
++            # Must equal this container's name in the pod spec: the downward API can't read it.
++            - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME
++              value: service-proxy
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.name
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.uid
++            - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: spec.nodeName
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.namespace
++            # k8s.cluster.name: set by the OpenTelemetry Collectors (C-10)
++            - name: OTEL_RESOURCE_ATTRIBUTES
++              value: deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION)
++            # The nginx OpenTelemetry module exports traces over OTLP/gRPC only, to host:port (services/nginx/docker-entrypoint.sh)
++            - name: NGINX_OTEL_EXPORTER_ENDPOINT
++              value: opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4317
+             - name: NGINX_RESOLVER
+               value: "kube-dns.kube-system.svc.cluster.local"
+             - name: ENABLE_SSL
+               value: "${ENABLE_SSL}"
+-            - name: DD_ENV
+-              valueFrom:
+-                configMapKeyRef:
+-                  name: storedog-config
+-                  key: DD_ENV
+-            - name: DD_SERVICE
+-              value: service-proxy
+-            - name: DD_VERSION
+-              value: ${DD_VERSION_NGINX}
+-            - name: DD_TRACE_AGENT_URL
+-              value: 'unix:///var/run/datadog/apm.socket'
+           resources:
+             requests:
+               memory: "128Mi"
+@@ -80,6 +104,3 @@ spec:
+             limits:
+               memory: "256Mi"
+               cpu: "200m"
+-          volumeMounts:
+-            - name: apmsocketpath
+-              mountPath: /var/run/datadog
+diff --git a/k8s-manifests/storedog-app/deployments/worker.yaml b/k8s-manifests/storedog-app/deployments/worker.yaml
+index c0eb658f..95ed3699 100644
+--- a/k8s-manifests/storedog-app/deployments/worker.yaml
++++ b/k8s-manifests/storedog-app/deployments/worker.yaml
+@@ -15,13 +15,17 @@ spec:
+       labels:
+         app: store-worker
+         team: backend
++        # No Datadog SDK injection by the Datadog Cluster Agent's Admission Controller (O-05)
++        admission.datadoghq.com/enabled: "false"
+       annotations:
+-        ad.datadoghq.com/worker.logs: '[{"source": "ruby", "auto_multi_line_detection": true}]'
++        # Service identity, read by k8s_attributes in the OpenTelemetry Collectors and by the SDK (C-03, S-08).
++        # It replaces DD_SERVICE, DD_ENV, and DD_VERSION (S-15).
++        resource.opentelemetry.io/service.name: store-worker
++        resource.opentelemetry.io/service.version: "${DD_VERSION_BACKEND}"
++        resource.opentelemetry.io/deployment.environment.name: ${DD_ENV}
++        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/worker.logs (C-03)
++        resource.opentelemetry.io/datadog.log.source: ruby
+     spec:
+-      volumes:
+-        - name: apmsocketpath
+-          hostPath:
+-            path: /var/run/datadog/
+       initContainers:
+         - name: wait-for-db
+           image: busybox:1.37.0
+@@ -31,6 +35,52 @@ spec:
+           image: ${REGISTRY_URL}/backend:${SD_TAG}
+           command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]
+           env:
++            ## OpenTelemetry SDK configuration, without the OpenTelemetry Operator (S-08)
++            - name: OTEL_EXPORTER_OTLP_ENDPOINT
++              value: http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318
++            - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
++              value: delta
++            - name: OTEL_SEMCONV_STABILITY_OPT_IN
++              value: http,database,rpc,messaging
++            - name: OTEL_PROPAGATORS
++              value: tracecontext,baggage
++            - name: OTEL_SERVICE_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
++            - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
++            - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
++            # Must equal this container's name in the pod spec: the downward API can't read it.
++            - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME
++              value: worker
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.name
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.uid
++            - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: spec.nodeName
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.namespace
++            # k8s.cluster.name: set by the OpenTelemetry Collectors (C-10)
++            - name: OTEL_RESOURCE_ATTRIBUTES
++              value: deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION)
++            # Logs: the daemon OpenTelemetry Collector tails the standard output, so the SDK doesn't also export them (S-10, S-14)
++            - name: OTEL_LOGS_EXPORTER
++              value: none
+             - name: WORKER
+               value: "true"
+             - name: REDIS_URL
+@@ -68,23 +118,6 @@ spec:
+                 configMapKeyRef:
+                   name: storedog-config
+                   key: MAX_THREADS
+-            - name: DD_ENV
+-              valueFrom:
+-                configMapKeyRef:
+-                  name: storedog-config
+-                  key: DD_ENV
+-            - name: DD_SERVICE
+-              value: store-worker
+-            - name: DD_VERSION
+-              value: ${DD_VERSION_BACKEND}
+-            - name: DD_RUNTIME_METRICS_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_ALLOCATION_ENABLED
+-              value: "true"
+-            - name: DD_PROFILING_TIMELINE_ENABLED
+-              value: "true"
+           resources:
+             requests:
+               memory: "512Mi"
+@@ -92,6 +125,3 @@ spec:
+             limits:
+               memory: "2Gi"
+               cpu: "1000m"
+-          volumeMounts:
+-            - name: apmsocketpath
+-              mountPath: /var/run/datadog
+diff --git a/k8s-manifests/storedog-app/statefulsets/postgres.yaml b/k8s-manifests/storedog-app/statefulsets/postgres.yaml
+index ae63acdd..1ab003b3 100644
+--- a/k8s-manifests/storedog-app/statefulsets/postgres.yaml
++++ b/k8s-manifests/storedog-app/statefulsets/postgres.yaml
+@@ -17,8 +17,6 @@ metadata:
+   labels:
+     app: store-db
+     team: database
+-    tags.datadoghq.com/service: store-db
+-    tags.datadoghq.com/version: "15.0"
+ spec:
+   serviceName: postgres
+   replicas: 1
+@@ -30,17 +28,14 @@ spec:
+       labels:
+         app: store-db
+         team: database
+-        tags.datadoghq.com/service: store-db
+-        tags.datadoghq.com/version: "15.0"
+       annotations:
+-        ad.datadoghq.com/postgres.logs: '[{"source": "postgresql", "auto_multi_line_detection": true}]'
+-        ad.datadoghq.com/postgres.checks: |
+-          {
+-            "postgres": {
+-            "init_config": {},
+-            "instances": [{"host":"%%host%%", "port":5432, "username":"datadog", "password":"datadog"}]
+-            }
+-          }
++        # Service identity of the logs, read by k8s_attributes, in place of the tags.datadoghq.com labels (C-03)
++        resource.opentelemetry.io/service.name: store-db
++        resource.opentelemetry.io/service.version: "15.0"
++        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/postgres.logs (C-03)
++        resource.opentelemetry.io/datadog.log.source: postgresql
++        # Metrics: the postgresql receiver of the daemon OpenTelemetry Collector, in place of the Datadog Agent check (C-12,
++        # k8s-manifests/opentelemetry/values.yaml)
+     spec:
+       containers:
+         - name: postgres
+diff --git a/k8s-manifests/storedog-app/statefulsets/redis.yaml b/k8s-manifests/storedog-app/statefulsets/redis.yaml
+index 49fdf08c..4dc80b8a 100644
+--- a/k8s-manifests/storedog-app/statefulsets/redis.yaml
++++ b/k8s-manifests/storedog-app/statefulsets/redis.yaml
+@@ -17,8 +17,6 @@ metadata:
+   labels:
+     app: redis
+     team: database
+-    tags.datadoghq.com/service: redis
+-    tags.datadoghq.com/version: "6.2"
+ spec:
+   serviceName: redis
+   replicas: 1
+@@ -30,17 +28,14 @@ spec:
+       labels:
+         app: redis
+         team: database
+-        tags.datadoghq.com/service: redis
+-        tags.datadoghq.com/version: "6.2"
+       annotations:
+-        ad.datadoghq.com/redis.logs: '[{"source": "redis"}]'
+-        ad.datadoghq.com/redis.checks: |
+-          {
+-            "redisdb": {
+-            "init_config": {},
+-            "instances": [{"host":"%%host%%", "port":6379}]
+-            }
+-          }
++        # Service identity of the logs, read by k8s_attributes, in place of the tags.datadoghq.com labels (C-03)
++        resource.opentelemetry.io/service.name: redis
++        resource.opentelemetry.io/service.version: "6.2"
++        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/redis.logs (C-03)
++        resource.opentelemetry.io/datadog.log.source: redis
++        # Metrics: the redis receiver of the daemon OpenTelemetry Collector, in place of the Datadog Agent check (C-12,
++        # k8s-manifests/opentelemetry/values.yaml)
+     spec:
+       containers:
+         - name: redis
+diff --git a/services/ads/java/Dockerfile b/services/ads/java/Dockerfile
+index becc7059..9adbc7dc 100644
+--- a/services/ads/java/Dockerfile
++++ b/services/ads/java/Dockerfile
+@@ -30,6 +30,6 @@ ENV APP_HOME=/usr/app/ \
+ WORKDIR $APP_HOME
+ COPY --from=temp_build_image $APP_HOME/build/libs/*.jar store-ads.jar
+ 
+-RUN wget -O dd-java-agent.jar 'https://dtdg.co/latest-java-tracer'
+-
+-ENTRYPOINT ["java", "-javaagent:/usr/app/dd-java-agent.jar", "-jar", "store-ads.jar"]
++# No Java agent in the image: the OpenTelemetry Operator injects the upstream OpenTelemetry Java agent with
++# JAVA_TOOL_OPTIONS (ADAPT-EXISTING-CONFIG.md S-15: one SDK per process).
++ENTRYPOINT ["java", "-jar", "store-ads.jar"]
+diff --git a/services/backend/Gemfile b/services/backend/Gemfile
+index 4a019fd4..03b9bf93 100644
+--- a/services/backend/Gemfile
++++ b/services/backend/Gemfile
+@@ -98,7 +98,8 @@ gem 'net-imap'
+ # JSON log formatter
+ gem 'lograge'
+ 
+-# monitoring
+-gem 'datadog', '~> 2.42.0', require: 'datadog/auto_instrument'
+-# needed for runtime metrics
+-gem 'dogstatsd-ruby', '~> 5.7.1', require: 'datadog/statsd'
++# monitoring: upstream OpenTelemetry SDK for Ruby, configured in config/initializers/opentelemetry.rb. The
++# OpenTelemetry Operator has no injection for Ruby (ADAPT-EXISTING-CONFIG.md S-14, S-15).
++gem 'opentelemetry-sdk', '~> 1.10.0'
++gem 'opentelemetry-exporter-otlp', '~> 0.32.0'
++gem 'opentelemetry-instrumentation-all', '~> 0.85.0'
+diff --git a/services/backend/Gemfile.lock b/services/backend/Gemfile.lock
+index d1ec0dcc..e36ce6aa 100644
+--- a/services/backend/Gemfile.lock
++++ b/services/backend/Gemfile.lock
+@@ -126,6 +126,7 @@ GEM
+       babel-source (>= 4.0, < 6)
+       execjs (~> 2.0)
+     bcrypt (3.1.16)
++    bigdecimal (4.1.4)
+     bindex (0.8.1)
+     bootsnap (1.10.2)
+       msgpack (~> 1.2)
+@@ -150,7 +151,6 @@ GEM
+     capybara-select-2 (0.5.1)
+     carmen (1.1.3)
+       activesupport (>= 3.0.0)
+-    cgi (0.5.2)
+     childprocess (4.1.0)
+     coderay (1.1.3)
+     concurrent-ruby (1.1.9)
+@@ -167,14 +167,6 @@ GEM
+       activerecord (>= 5.a)
+       database_cleaner-core (~> 2.0.0)
+     database_cleaner-core (2.0.1)
+-    datadog (2.42.0)
+-      cgi
+-      datadog-ruby_core_source (~> 3.5, >= 3.5.5)
+-      libdatadog (~> 40.0.0.2.0)
+-      libddwaf (~> 1.30.0.0.0)
+-      logger
+-      msgpack
+-    datadog-ruby_core_source (3.5.5)
+     date (3.4.1)
+     devise (4.8.1)
+       bcrypt (~> 3.0)
+@@ -186,7 +178,6 @@ GEM
+       devise (>= 2.1.0)
+     diff-lcs (1.5.0)
+     docile (1.4.0)
+-    dogstatsd-ruby (5.7.1)
+     doorkeeper (5.5.4)
+       railties (>= 5)
+     dotenv (2.7.6)
+@@ -244,6 +235,14 @@ GEM
+     globalid (1.0.0)
+       activesupport (>= 5.0)
+     glyphicons (1.0.2)
++    google-protobuf (4.33.6-aarch64-linux-gnu)
++      bigdecimal
++      rake (>= 13)
++    google-protobuf (4.33.6-x86_64-linux-gnu)
++      bigdecimal
++      rake (>= 13)
++    googleapis-common-protos-types (1.22.0)
++      google-protobuf (~> 4.26)
+     hashdiff (1.0.1)
+     highline (2.0.3)
+     hotwire-rails (0.1.3)
+@@ -293,12 +292,6 @@ GEM
+       addressable (~> 2.7)
+     letter_opener (1.7.0)
+       launchy (~> 2.2)
+-    libdatadog (40.0.0.2.0-aarch64-linux)
+-    libdatadog (40.0.0.2.0-x86_64-linux)
+-    libddwaf (1.30.0.0.2-aarch64-linux)
+-      ffi (~> 1.0)
+-    libddwaf (1.30.0.0.2-x86_64-linux)
+-      ffi (~> 1.0)
+     listen (3.7.1)
+       rb-fsevent (~> 0.10, >= 0.10.3)
+       rb-inotify (~> 0.9, >= 0.9.10)
+@@ -344,6 +337,179 @@ GEM
+       faraday (>= 0.9)
+       sawyer (~> 0.8.0, >= 0.5.3)
+     oj (3.13.11)
++    opentelemetry-api (1.8.0)
++      logger
++    opentelemetry-common (0.23.0)
++      opentelemetry-api (~> 1.0)
++    opentelemetry-exporter-otlp (0.32.0)
++      google-protobuf (>= 3.18)
++      googleapis-common-protos-types (~> 1.3)
++      opentelemetry-api (~> 1.1)
++      opentelemetry-common (~> 0.20)
++      opentelemetry-sdk (~> 1.10)
++      opentelemetry-semantic_conventions
++    opentelemetry-helpers-mysql (0.3.0)
++      opentelemetry-api (~> 1.7)
++      opentelemetry-common (~> 0.21)
++    opentelemetry-helpers-sql (0.2.0)
++      opentelemetry-api (~> 1.7)
++    opentelemetry-helpers-sql-obfuscation (0.4.0)
++      opentelemetry-common (~> 0.21)
++    opentelemetry-instrumentation-action_mailer (0.5.0)
++      opentelemetry-instrumentation-active_support (~> 0.7)
++    opentelemetry-instrumentation-action_pack (0.14.1)
++      opentelemetry-instrumentation-rack (~> 0.21)
++    opentelemetry-instrumentation-action_view (0.10.0)
++      opentelemetry-instrumentation-active_support (~> 0.7)
++    opentelemetry-instrumentation-active_job (0.9.2)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-active_model_serializers (0.23.0)
++      opentelemetry-instrumentation-active_support (>= 0.7.0)
++    opentelemetry-instrumentation-active_record (0.10.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-active_storage (0.2.0)
++      opentelemetry-instrumentation-active_support (~> 0.7)
++    opentelemetry-instrumentation-active_support (0.9.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-all (0.85.0)
++      opentelemetry-instrumentation-active_model_serializers (~> 0.23.0)
++      opentelemetry-instrumentation-anthropic (~> 0.2.0)
++      opentelemetry-instrumentation-aws_lambda (~> 0.5.0)
++      opentelemetry-instrumentation-aws_sdk (~> 0.10.0)
++      opentelemetry-instrumentation-bunny (~> 0.23.0)
++      opentelemetry-instrumentation-concurrent_ruby (~> 0.23.0)
++      opentelemetry-instrumentation-dalli (~> 0.28.0)
++      opentelemetry-instrumentation-delayed_job (~> 0.24.0)
++      opentelemetry-instrumentation-ethon (~> 0.24.0)
++      opentelemetry-instrumentation-excon (~> 0.25.0)
++      opentelemetry-instrumentation-faraday (~> 0.29.0)
++      opentelemetry-instrumentation-grape (~> 0.4.0)
++      opentelemetry-instrumentation-graphql (~> 0.30.0)
++      opentelemetry-instrumentation-grpc (~> 0.3.0)
++      opentelemetry-instrumentation-gruf (~> 0.4.0)
++      opentelemetry-instrumentation-http (~> 0.26.0)
++      opentelemetry-instrumentation-http_client (~> 0.25.0)
++      opentelemetry-instrumentation-httpx (~> 0.4.0)
++      opentelemetry-instrumentation-koala (~> 0.22.0)
++      opentelemetry-instrumentation-lmdb (~> 0.24.0)
++      opentelemetry-instrumentation-mongo (~> 0.24.0)
++      opentelemetry-instrumentation-mysql2 (~> 0.30.0)
++      opentelemetry-instrumentation-net_http (~> 0.25.0)
++      opentelemetry-instrumentation-pg (~> 0.31.0)
++      opentelemetry-instrumentation-que (~> 0.10.0)
++      opentelemetry-instrumentation-racecar (~> 0.5.0)
++      opentelemetry-instrumentation-rack (~> 0.28.0)
++      opentelemetry-instrumentation-rails (~> 0.38.0)
++      opentelemetry-instrumentation-rake (~> 0.4.0)
++      opentelemetry-instrumentation-rdkafka (~> 0.8.0)
++      opentelemetry-instrumentation-redis (~> 0.27.0)
++      opentelemetry-instrumentation-resque (~> 0.7.0)
++      opentelemetry-instrumentation-restclient (~> 0.25.0)
++      opentelemetry-instrumentation-ruby_kafka (~> 0.23.0)
++      opentelemetry-instrumentation-sidekiq (~> 0.27.0)
++      opentelemetry-instrumentation-sinatra (~> 0.27.0)
++      opentelemetry-instrumentation-trilogy (~> 0.63.0)
++    opentelemetry-instrumentation-anthropic (0.2.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-aws_lambda (0.5.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-aws_sdk (0.10.0)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-base (0.24.0)
++      opentelemetry-api (~> 1.7)
++      opentelemetry-common (~> 0.21)
++      opentelemetry-registry (~> 0.1)
++    opentelemetry-instrumentation-bunny (0.23.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-concurrent_ruby (0.23.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-dalli (0.28.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-delayed_job (0.24.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-ethon (0.24.2)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-excon (0.25.2)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-faraday (0.29.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-grape (0.4.0)
++      opentelemetry-instrumentation-rack (~> 0.21)
++    opentelemetry-instrumentation-graphql (0.30.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-grpc (0.3.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-gruf (0.4.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-http (0.26.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-http_client (0.25.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-httpx (0.4.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-koala (0.22.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-lmdb (0.24.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-mongo (0.24.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-mysql2 (0.30.1)
++      opentelemetry-helpers-mysql
++      opentelemetry-helpers-sql
++      opentelemetry-helpers-sql-obfuscation
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-net_http (0.25.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-pg (0.31.1)
++      opentelemetry-helpers-sql
++      opentelemetry-helpers-sql-obfuscation
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-que (0.10.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-racecar (0.5.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-rack (0.28.2)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-rails (0.38.0)
++      opentelemetry-instrumentation-action_mailer (~> 0.4)
++      opentelemetry-instrumentation-action_pack (~> 0.13)
++      opentelemetry-instrumentation-action_view (~> 0.9)
++      opentelemetry-instrumentation-active_job (~> 0.8)
++      opentelemetry-instrumentation-active_record (~> 0.9)
++      opentelemetry-instrumentation-active_storage (~> 0.1)
++      opentelemetry-instrumentation-active_support (~> 0.8)
++      opentelemetry-instrumentation-concurrent_ruby (~> 0.22)
++    opentelemetry-instrumentation-rake (0.4.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-rdkafka (0.8.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-redis (0.27.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-resque (0.7.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-restclient (0.25.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-ruby_kafka (0.23.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-sidekiq (0.27.1)
++      opentelemetry-instrumentation-base (~> 0.24)
++    opentelemetry-instrumentation-sinatra (0.27.1)
++      opentelemetry-instrumentation-rack (~> 0.21)
++    opentelemetry-instrumentation-trilogy (0.63.1)
++      opentelemetry-helpers-mysql
++      opentelemetry-helpers-sql
++      opentelemetry-helpers-sql-obfuscation
++      opentelemetry-instrumentation-base (~> 0.24)
++      opentelemetry-semantic_conventions (>= 1.8.0)
++    opentelemetry-registry (0.4.0)
++      opentelemetry-api (~> 1.1)
++    opentelemetry-sdk (1.10.0)
++      opentelemetry-api (~> 1.1)
++      opentelemetry-common (~> 0.20)
++      opentelemetry-registry (~> 0.2)
++      opentelemetry-semantic_conventions
++    opentelemetry-semantic_conventions (1.36.0)
++      opentelemetry-api (~> 1.0)
+     orm_adapter (0.5.0)
+     parallel (1.21.0)
+     paranoia (2.5.0)
+@@ -694,8 +860,6 @@ DEPENDENCIES
+   aws-sdk-s3
+   bootsnap
+   dalli
+-  datadog (~> 2.42.0)
+-  dogstatsd-ruby (~> 5.7.1)
+   dotenv-rails (~> 2.1, >= 2.1.1)
+   font_assets
+   letter_opener
+@@ -705,6 +869,9 @@ DEPENDENCIES
+   net-pop
+   net-smtp
+   oj
++  opentelemetry-exporter-otlp (~> 0.32.0)
++  opentelemetry-instrumentation-all (~> 0.85.0)
++  opentelemetry-sdk (~> 1.10.0)
+   pg
+   puma
+   rack-cache
+@@ -736,4 +903,4 @@ RUBY VERSION
+    ruby 3.1.7
+ 
+ BUNDLED WITH
+-   2.5.23
++   2.3.27
+diff --git a/services/backend/config/environments/production.rb b/services/backend/config/environments/production.rb
+index 2679226c..c4478e3b 100644
+--- a/services/backend/config/environments/production.rb
++++ b/services/backend/config/environments/production.rb
+@@ -72,6 +72,12 @@ Rails.application.configure do
+   
+   # This specifies to log in JSON format
+   config.lograge.formatter = Lograge::Formatters::Json.new
++  # Trace and log correlation: the datadog gem added dd.trace_id and dd.span_id to the lograge lines. Add the
++  # OpenTelemetry trace context instead, in the trace_id and span_id fields (ADAPT-EXISTING-CONFIG.md S-14).
++  config.lograge.custom_options = lambda do |_event|
++    span_context = OpenTelemetry::Trace.current_span.context
++    span_context.valid? ? { trace_id: span_context.hex_trace_id, span_id: span_context.hex_span_id } : {}
++  end
+   
+   ## Enable log coloration
+   config.colorize_logging = false
+diff --git a/services/backend/config/initializers/datadog-tracer.rb b/services/backend/config/initializers/datadog-tracer.rb
+deleted file mode 100644
+index f41e7dc8..00000000
+--- a/services/backend/config/initializers/datadog-tracer.rb
++++ /dev/null
+@@ -1,18 +0,0 @@
+-if ENV['WORKER'] == 'true'
+-  Datadog.configure do |c|
+-    c.service = ENV['DD_SERVICE'] || 'store-worker'
+-    # Activates and configures an integration
+-    c.tracing.instrument :sidekiq, tag_args: true
+-    c.tracing.instrument :pg
+-    c.tracing.instrument :active_support
+-    c.tracing.instrument :redis
+-  end
+-else
+-  Datadog.configure do |c|
+-    c.service = ENV['DD_SERVICE'] || 'store-backend'
+-    # Activates and configures an integration
+-    c.tracing.instrument :pg
+-    c.tracing.instrument :active_support
+-    c.tracing.instrument :redis
+-  end
+-end
+\ No newline at end of file
+diff --git a/services/discounts/Dockerfile b/services/discounts/Dockerfile
+index c75386ce..6e950331 100644
+--- a/services/discounts/Dockerfile
++++ b/services/discounts/Dockerfile
+@@ -41,4 +41,5 @@ RUN pip install --no-cache-dir -r requirements.txt
+ # required to get logs out of the container
+ ENTRYPOINT ["/usr/bin/dumb-init", "--"]
+ 
+-CMD ["sh", "-c", "ddtrace-run flask run --port=2814 --host=0.0.0.0"]
++# No ddtrace-run: the OpenTelemetry Operator injects the upstream OpenTelemetry SDK for Python (S-15).
++CMD ["sh", "-c", "flask run --port=2814 --host=0.0.0.0"]
+diff --git a/services/discounts/discounts.py b/services/discounts/discounts.py
+index d4bb3677..a7b2d72d 100644
+--- a/services/discounts/discounts.py
++++ b/services/discounts/discounts.py
+@@ -1,6 +1,4 @@
+-from ddtrace import patch
+ import json_log_formatter
+-from ddtrace import tracer
+ import traceback
+ import logging
+ from models import Discount, DiscountType, db
+@@ -19,7 +17,8 @@ import re
+ 
+ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+ 
+-patch(logging=True)
++# Trace and log correlation: the upstream OpenTelemetry SDK for Python adds the trace context to the log records
++# with OTEL_PYTHON_LOG_CORRELATION=true (k8s-manifests/storedog-app/deployments/discounts.yaml).
+ 
+ formatter = json_log_formatter.VerboseJSONFormatter()
+ json_handler = logging.StreamHandler(sys.stdout)
+diff --git a/services/discounts/requirements.txt b/services/discounts/requirements.txt
+index 371eaebc..0d300367 100644
+--- a/services/discounts/requirements.txt
++++ b/services/discounts/requirements.txt
+@@ -1,7 +1,6 @@
+ certifi==2026.10.19
+ chardet==4.0.0
+ click==8.5.0
+-ddtrace==4.16.1
+ Flask==3.1.3
+ Flask-Cors==6.0.5
+ Flask-SQLAlchemy==3.1.1
+diff --git a/services/frontend/package-lock.json b/services/frontend/package-lock.json
+index 73c80c86..aa5fe00a 100644
+--- a/services/frontend/package-lock.json
++++ b/services/frontend/package-lock.json
+@@ -16,7 +16,6 @@
+         "body-scroll-lock": "^4.0.0-beta.0",
+         "clsx": "^1.1.1",
+         "code-stash": "https://origin-static-assets.s3.amazonaws.com/corp-node-packages/master/code-stash-v1.0.5.tgz",
+-        "dd-trace": "^6.23.0",
+         "keen-slider": "^6.6.3",
+         "lodash.random": "^3.2.0",
+         "lodash.throttle": "^4.1.1",
+@@ -497,162 +496,6 @@
+       "integrity": "sha512-JRWzc1ko80kwyTcNdUAY40iO9xZrj0yy8tBbJgUydnja6IpB4mF8+HkSgzhGzjiqCmrtnJsqNlRVBamP8F9nFw==",
+       "license": "Apache-2.0"
+     },
+-    "node_modules/@datadog/libdatadog": {
+-      "version": "0.21.0",
+-      "resolved": "https://registry.npmjs.org/@datadog/libdatadog/-/libdatadog-0.21.0.tgz",
+-      "integrity": "sha512-6JQVv7LGBYG6uiY2wtno5paqP/G1UFXK1tA4LZEt2Bc9AzbCMtO2yrs1VfYDzMyVaFSj0+6QLdR8Hu5DQUODmw==",
+-      "license": "Apache-2.0",
+-      "optional": true,
+-      "workspaces": [
+-        "wasm"
+-      ],
+-      "dependencies": {
+-        "@datadog/libdatadog-wasm": "0.21.0"
+-      },
+-      "engines": {
+-        "node": ">=18"
+-      }
+-    },
+-    "node_modules/@datadog/libdatadog-extras": {
+-      "version": "0.21.0",
+-      "resolved": "https://registry.npmjs.org/@datadog/libdatadog-extras/-/libdatadog-extras-0.21.0.tgz",
+-      "integrity": "sha512-VgAlNdNtilutWsEoDy6cAtn1iRLVQuj84lppjGlrwfvMwoCJ40B4pIttrZr0R7n01a6H83zv2SNt7SiH3smJRg==",
+-      "license": "Apache-2.0",
+-      "optional": true
+-    },
+-    "node_modules/@datadog/libdatadog-wasm": {
+-      "version": "0.21.0",
+-      "resolved": "https://registry.npmjs.org/@datadog/libdatadog-wasm/-/libdatadog-wasm-0.21.0.tgz",
+-      "integrity": "sha512-2wg5naOV+X7wyCNBJ/mRxE56fK22iz4ZwehzA/dSzuBO4/daNaVM6UgudRjkgXA9Pp0zEYcxmv4e1tNApQAEng==",
+-      "license": "Apache-2.0",
+-      "optional": true,
+-      "engines": {
+-        "node": ">=18"
+-      }
+-    },
+-    "node_modules/@datadog/native-appsec": {
+-      "version": "11.0.3",
+-      "resolved": "https://registry.npmjs.org/@datadog/native-appsec/-/native-appsec-11.0.3.tgz",
+-      "integrity": "sha512-IlB4IuL42rWVHmigMrWhtYW38Q7rQd5iH2Yf7HRkL51mP2ODiD52rwdrbTsJl9nt2msMR8/fsoySIs4d02xzEA==",
+-      "license": "Apache-2.0",
+-      "optional": true,
+-      "dependencies": {
+-        "node-gyp-build": "^3.9.0"
+-      },
+-      "engines": {
+-        "node": ">=18"
+-      }
+-    },
+-    "node_modules/@datadog/native-iast-taint-tracking": {
+-      "version": "4.2.1",
+-      "resolved": "https://registry.npmjs.org/@datadog/native-iast-taint-tracking/-/native-iast-taint-tracking-4.2.1.tgz",
+-      "integrity": "sha512-KRLu3aTXvyAusouAZGTw2w1Xo67cRTw93yG4C9vTMpIgN9FXiqhlcvtNHvUzaA/KRrwtNwbaUELubOtk/kxOFg==",
+-      "license": "Apache-2.0",
+-      "optional": true,
+-      "dependencies": {
+-        "node-gyp-build": "^3.9.0"
+-      }
+-    },
+-    "node_modules/@datadog/native-metrics": {
+-      "version": "4.0.0",
+-      "resolved": "https://registry.npmjs.org/@datadog/native-metrics/-/native-metrics-4.0.0.tgz",
+-      "integrity": "sha512-rS6Qc8WAbOgbrtDYdqK15gi2xbuIEyfuquUH05g+2DOdiNAswNAGrlIuSdJZQF/qoJzjcFvxb9kCHu8BjiPfQQ==",
+-      "license": "Apache-2.0",
+-      "optional": true,
+-      "dependencies": {
+-        "node-addon-api": "^6.1.0",
+-        "node-gyp-build": "^3.9.0"
+-      },
+-      "engines": {
+-        "node": ">=18"
+-      }
+-    },
+-    "node_modules/@datadog/pprof": {
+-      "version": "5.20.0",
+-      "resolved": "https://registry.npmjs.org/@datadog/pprof/-/pprof-5.20.0.tgz",
+-      "integrity": "sha512-el72sY8ipZsA6dPFqNhXtXbA0e189U+eyYUWl2bBz4+qEIheIgmpLzDrF2F7gxu/Cn87pLLYnj+oNcySKBdylQ==",
+-      "license": "Apache-2.0",
+-      "optional": true,
+-      "dependencies": {
+-        "node-gyp-build": "^4.8.4",
+-        "pprof-format": "^2.3.2",
+-        "source-map": "^0.8.0"
+-      },
+-      "engines": {
+-        "node": ">=16"
+-      }
+-    },
+-    "node_modules/@datadog/pprof/node_modules/node-gyp-build": {
+-      "version": "4.8.4",
+-      "resolved": "https://registry.npmjs.org/node-gyp-build/-/node-gyp-build-4.8.4.tgz",
+-      "integrity": "sha512-LA4ZjwlnUblHVgq0oBF3Jl/6h/Nvs5fzBLwdEF4nuxnFdsfajde4WfxtJr3CaiH+F6ewcIB/q4jQ4UzPyid+CQ==",
+-      "license": "MIT",
+-      "optional": true,
+-      "bin": {
+-        "node-gyp-build": "bin.js",
+-        "node-gyp-build-optional": "optional.js",
+-        "node-gyp-build-test": "build-test.js"
+-      }
+-    },
+-    "node_modules/@datadog/wasm-js-rewriter": {
+-      "version": "5.0.4",
+-      "resolved": "https://registry.npmjs.org/@datadog/wasm-js-rewriter/-/wasm-js-rewriter-5.0.4.tgz",
+-      "integrity": "sha512-tSjbk51dkNzFMM3P/7y82tyrBj/9CWnPzcVb1JB8TUea/PIholdXSPuGC5F975YvvGB8KDujfmJIacN+EmuXMg==",
+-      "license": "Apache-2.0",
+-      "optional": true,
+-      "dependencies": {
+-        "js-yaml": "^4.3.1",
+-        "lru-cache": "^7.14.0",
+-        "module-details-from-path": "^1.0.4",
+-        "node-gyp-build": "^4.8.4"
+-      },
+-      "engines": {
+-        "node": ">= 10"
+-      }
+-    },
+-    "node_modules/@datadog/wasm-js-rewriter/node_modules/node-gyp-build": {
+-      "version": "4.8.4",
+-      "resolved": "https://registry.npmjs.org/node-gyp-build/-/node-gyp-build-4.8.4.tgz",
+-      "integrity": "sha512-LA4ZjwlnUblHVgq0oBF3Jl/6h/Nvs5fzBLwdEF4nuxnFdsfajde4WfxtJr3CaiH+F6ewcIB/q4jQ4UzPyid+CQ==",
+-      "license": "MIT",
+-      "optional": true,
+-      "bin": {
+-        "node-gyp-build": "bin.js",
+-        "node-gyp-build-optional": "optional.js",
+-        "node-gyp-build-test": "build-test.js"
+-      }
+-    },
+-    "node_modules/@emnapi/core": {
+-      "version": "1.10.0",
+-      "resolved": "https://registry.npmjs.org/@emnapi/core/-/core-1.10.0.tgz",
+-      "integrity": "sha512-yq6OkJ4p82CAfPl0u9mQebQHKPJkY7WrIuk205cTYnYe+k2Z8YBh11FrbRG/H6ihirqcacOgl2BIO8oyMQLeXw==",
+-      "license": "MIT",
+-      "optional": true,
+-      "dependencies": {
+-        "@emnapi/wasi-threads": "1.2.1",
+-        "tslib": "^2.4.0"
+-      }
+-    },
+-    "node_modules/@emnapi/runtime": {
+-      "version": "1.10.0",
+-      "resolved": "https://registry.npmjs.org/@emnapi/runtime/-/runtime-1.10.0.tgz",
+-      "integrity": "sha512-ewvYlk86xUoGI0zQRNq/mC+16R1QeDlKQy21Ki3oSYXNgLb45GV1P6A0M+/s6nyCuNDqe5VpaY84BzXGwVbwFA==",
+-      "license": "MIT",
+-      "optional": true,
+-      "dependencies": {
+-        "tslib": "^2.4.0"
+-      }
+-    },
+-    "node_modules/@emnapi/wasi-threads": {
+-      "version": "1.2.1",
+-      "resolved": "https://registry.npmjs.org/@emnapi/wasi-threads/-/wasi-threads-1.2.1.tgz",
+-      "integrity": "sha512-uTII7OYF+/Mes/MrcIOYp5yOtSMLBWSIoLPpcgwipoiKbli6k322tcoFsxoIIxPDqW01SQGAgko4EzZi2BNv2w==",
+-      "license": "MIT",
+-      "optional": true,
+-      "dependencies": {
+-        "tslib": "^2.4.0"
+-      }
+-    },
+     "node_modules/@eslint-community/eslint-utils": {
+       "version": "4.7.0",
+       "resolved": "https://registry.npmjs.org/@eslint-community/eslint-utils/-/eslint-utils-4.7.0.tgz",
+@@ -875,27 +718,6 @@
+         "@jridgewell/sourcemap-codec": "^1.4.14"
+       }
+     },
+-    "node_modules/@napi-rs/wasm-runtime": {
+-      "version": "1.2.3",
+-      "resolved": "https://registry.npmjs.org/@napi-rs/wasm-runtime/-/wasm-runtime-1.2.3.tgz",
+-      "integrity": "sha512-UMduMbqO5s5zF2NkNacMT/yK5Y5QiKvWr2+50bzIIxFDwVJ2h49b+oyjaCGPhJxd2/gC2x39EHv/gHVuu36x2Q==",
+-      "license": "MIT",
+-      "optional": true,
+-      "dependencies": {
+-        "@tybys/wasm-util": "^0.10.3"
+-      },
+-      "engines": {
+-        "node": "^20.19.0 || ^22.13.0 || >=23.5.0"
+-      },
+-      "funding": {
+-        "type": "github",
+-        "url": "https://github.com/sponsors/Brooooooklyn"
+-      },
+-      "peerDependencies": {
+-        "@emnapi/core": "^1.7.1 || ^2.0.0-alpha.4",
+-        "@emnapi/runtime": "^1.7.1 || ^2.0.0-alpha.4"
+-      }
+-    },
+     "node_modules/@next/bundle-analyzer": {
+       "version": "12.3.7",
+       "resolved": "https://registry.npmjs.org/@next/bundle-analyzer/-/bundle-analyzer-12.3.7.tgz",
+@@ -1165,385 +987,6 @@
+         "node": ">= 8"
+       }
+     },
+-    "node_modules/@opentelemetry/api": {
+-      "version": "1.9.1",
+-      "resolved": "https://registry.npmjs.org/@opentelemetry/api/-/api-1.9.1.tgz",
+-      "integrity": "sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q==",
+-      "license": "Apache-2.0",
+-      "optional": true,
+-      "engines": {
+-        "node": ">=8.0.0"
+-      }
+-    },
+-    "node_modules/@opentelemetry/api-logs": {
+-      "version": "0.221.0",
+-      "resolved": "https://registry.npmjs.org/@opentelemetry/api-logs/-/api-logs-0.221.0.tgz",
+-      "integrity": "sha512-OlanaW1vv7ufTqQ3/fPLI4arGt5ZoM+P8abOMki6uEYnpRazepSWDwDnnw+la7kE26SHVC18//SMccrDvLKOXQ==",
+-      "license": "Apache-2.0",
+-      "optional": true,
+-      "dependencies": {
+-        "@opentelemetry/api": "^1.3.0"
+-      },
+-      "engines": {
+-        "node": ">=8.0.0"
+-      }
+-    },
+-    "node_modules/@oxc-parser/binding-android-arm-eabi": {
+-      "version": "0.132.0",
+-      "resolved": "https://registry.npmjs.org/@oxc-parser/binding-android-arm-eabi/-/binding-android-arm-eabi-0.132.0.tgz",
+-      "integrity": "sha512-KrLaPWa5c9Y7LkW+rKkaUE3y7DBDrQtaf7rlsSDfv6KAHUjgzAIRA761Lrrp6//Yd/Rlie/yEOt9YENCoJnOcw==",
+-      "cpu": [
+-        "arm"
+-      ],
+-      "license": "MIT",
+-      "optional": true,
+-      "os": [
+-        "android"
+-      ],
+-      "engines": {
+-        "node": "^20.19.0 || >=22.12.0"
+-      }
+-    },
+-    "node_modules/@oxc-parser/binding-android-arm64": {
+-      "version": "0.132.0",
+-      "resolved": "https://registry.npmjs.org/@oxc-parser/binding-android-arm64/-/binding-android-arm64-0.132.0.tgz",
+-      "integrity": "sha512-SThDrSeamB/kG2+NxcJ5/wSLcV6dUqDknrPLqFYQ0ST/55mtBP4M7Q/f3QbubH6aAd11wpzZn/nwbVRSdobOpg==",
+-      "cpu": [
+-        "arm64"
+-      ],
+-      "license": "MIT",
+-      "optional": true,
+-      "os": [
+-        "android"
+-      ],
+-      "engines": {
+-        "node": "^20.19.0 || >=22.12.0"
+-      }
+-    },
+-    "node_modules/@oxc-parser/binding-darwin-arm64": {
+-      "version": "0.132.0",
+-      "resolved": "https://registry.npmjs.org/@oxc-parser/binding-darwin-arm64/-/binding-darwin-arm64-0.132.0.tgz",
+-      "integrity": "sha512-Lc0f/TYoKBghE5/2Gsv7bLXk+TJZunx2Tf61X8hG4ARXdc8UYI26dCGccFSd1AyFbK3jfaNXtMnupggDbjPXdQ==",
+-      "cpu": [
+-        "arm64"
+-      ],
+-      "license": "MIT",
+-      "optional": true,
+-      "os": [
+-        "darwin"
+-      ],
+-      "engines": {
+-        "node": "^20.19.0 || >=22.12.0"
+-      }
+-    },
+-    "node_modules/@oxc-parser/binding-darwin-x64": {
+-      "version": "0.132.0",
+-      "resolved": "https://registry.npmjs.org/@oxc-parser/binding-darwin-x64/-/binding-darwin-x64-0.132.0.tgz",
+-      "integrity": "sha512-RG2eJIpf7C21z9HSSXFw1bTArdpKe7Y4fwcJTwRq1yCSe1vSavaN9GA1sm9KqzemTLAGVktQ+7qBTGp0vQeUZg==",
+-      "cpu": [
+-        "x64"
+-      ],
+-      "license": "MIT",
+-      "optional": true,
+-      "os": [
+-        "darwin"
+-      ],
+-      "engines": {
+-        "node": "^20.19.0 || >=22.12.0"
+-      }
+-    },
+-    "node_modules/@oxc-parser/binding-freebsd-x64": {
+-      "version": "0.132.0",
+-      "resolved": "https://registry.npmjs.org/@oxc-parser/binding-freebsd-x64/-/binding-freebsd-x64-0.132.0.tgz",
+-      "integrity": "sha512-wQIPntPLtJ8NcBpvKPbEv3NqzV6k8eP8tP/jE9Rg8HTg/j7urZGFSsTCPCW5k77Qfw2DM4vRvc9p3I4yq/Shvw==",
+-      "cpu": [
+-        "x64"
+-      ],
+-      "license": "MIT",
+-      "optional": true,
+-      "os": [
+-        "freebsd"
+-      ],
+-      "engines": {
+-        "node": "^20.19.0 || >=22.12.0"
+-      }
+-    },
+-    "node_modules/@oxc-parser/binding-linux-arm-gnueabihf": {
+-      "version": "0.132.0",
+-      "resolved": "https://registry.npmjs.org/@oxc-parser/binding-linux-arm-gnueabihf/-/binding-linux-arm-gnueabihf-0.132.0.tgz",
+-      "integrity": "sha512-PixKEpeSe3yxQWqNyOCBALRYc72+Tj7ILDofUl3iXo25cVOzLA6jHUhmOINRtWIPh7dbUie3QNeabwaQpZTw6w==",
+-      "cpu": [
+-        "arm"
+-      ],
+-      "license": "MIT",
+-      "optional": true,
+-      "os": [
+-        "linux"
+-      ],
+-      "engines": {
+-        "node": "^20.19.0 || >=22.12.0"
+-      }
+-    },
+-    "node_modules/@oxc-parser/binding-linux-arm-musleabihf": {
+-      "version": "0.132.0",
+-      "resolved": "https://registry.npmjs.org/@oxc-parser/binding-linux-arm-musleabihf/-/binding-linux-arm-musleabihf-0.132.0.tgz",
+-      "integrity": "sha512-sCR+DzGHlyHKnbA2z9zWjTUhIo8Sy0enJl4RDsBwPmkxYynPatpwOAWe8W5127SlW0boqUWHGtr1NWn5UwIhXQ==",
+-      "cpu": [
+-        "arm"
+-      ],
+-      "license": "MIT",
+-      "optional": true,
+-      "os": [
+-        "linux"
+-      ],
+-      "engines": {
+-        "node": "^20.19.0 || >=22.12.0"
+-      }
+-    },
+-    "node_modules/@oxc-parser/binding-linux-arm64-gnu": {
+-      "version": "0.132.0",
+-      "resolved": "https://registry.npmjs.org/@oxc-parser/binding-linux-arm64-gnu/-/binding-linux-arm64-gnu-0.132.0.tgz",
+-      "integrity": "sha512-sQBix5P2cW+IpzTcCwYxnh9yALrKSIkKJThspBvMGcygSMnbzkSvhN7SfuX1hvBk8y1XEChsdkU3ET0V5DmzUw==",
+-      "cpu": [
+-        "arm64"
+-      ],
+-      "libc": [
+-        "glibc"
+-      ],
+-      "license": "MIT",
+-      "optional": true,
+-      "os": [
+-        "linux"
+-      ],
+-      "engines": {
+-        "node": "^20.19.0 || >=22.12.0"
+-      }
+-    },
+-    "node_modules/@oxc-parser/binding-linux-arm64-musl": {
+-      "version": "0.132.0",
+-      "resolved": "https://registry.npmjs.org/@oxc-parser/binding-linux-arm64-musl/-/binding-linux-arm64-musl-0.132.0.tgz",
+-      "integrity": "sha512-WozHg3Kc//8Sk756HXXgMbEAvqtG+Lzb9JOojwQzIGDtN78Az2dLttkb71akWYUF/8IgYfDSlfKh4Uot8is5Vw==",
+-      "cpu": [
+-        "arm64"
+-      ],
+-      "libc": [
+-        "musl"
+-      ],
+-      "license": "MIT",
+-      "optional": true,
+-      "os": [
+-        "linux"
+-      ],
+-      "engines": {
+-        "node": "^20.19.0 || >=22.12.0"
+-      }
+-    },
+-    "node_modules/@oxc-parser/binding-linux-ppc64-gnu": {
+-      "version": "0.132.0",
+-      "resolved": "https://registry.npmjs.org/@oxc-parser/binding-linux-ppc64-gnu/-/binding-linux-ppc64-gnu-0.132.0.tgz",
+-      "integrity": "sha512-CmX/ulNBOEwWTyVRmcpYKAcAizW6+OjtLJgo7fXoL9OqQvjF4VER8tPomv44vwzfSCy1BHbsB0ZlZYzYJNj4cA==",
+-      "cpu": [
+-        "ppc64"
+-      ],
+-      "libc": [
+-        "glibc"
+-      ],
+-      "license": "MIT",
+-      "optional": true,
+-      "os": [
+-        "linux"
+-      ],
+-      "engines": {
+-        "node": "^20.19.0 || >=22.12.0"
+-      }
+-    },
+-    "node_modules/@oxc-parser/binding-linux-riscv64-gnu": {
+-      "version": "0.132.0",
+-      "resolved": "https://registry.npmjs.org/@oxc-parser/binding-linux-riscv64-gnu/-/binding-linux-riscv64-gnu-0.132.0.tgz",
+-      "integrity": "sha512-j9oQS+hM90SdhviNGWbPgT4+Rlq+ac++q/zjgwPD1mVHgxHzATvoRGtDx0sXGmFOQ9J9YkwAhYGb5MAHL6TAsA==",
+-      "cpu": [
+-        "riscv64"
+-      ],
+-      "libc": [
+-        "glibc"
+-      ],
+-      "license": "MIT",
+-      "optional": true,
+-      "os": [
+-        "linux"
+-      ],
+-      "engines": {
+-        "node": "^20.19.0 || >=22.12.0"
+-      }
+-    },
+-    "node_modules/@oxc-parser/binding-linux-riscv64-musl": {
+-      "version": "0.132.0",
+-      "resolved": "https://registry.npmjs.org/@oxc-parser/binding-linux-riscv64-musl/-/binding-linux-riscv64-musl-0.132.0.tgz",
+-      "integrity": "sha512-bLz+Xi+Agnfmd7kWPEsSVwCn2k4EyIalZkNBcQ0OGIv9rqn8VgCPLNd03tM9mKX/5TdlvDXalz0q71BIrOPNqg==",
+-      "cpu": [
+-        "riscv64"
+-      ],
+-      "libc": [
+-        "musl"
+-      ],
+-      "license": "MIT",
+-      "optional": true,
+-      "os": [
+-        "linux"
+-      ],
+-      "engines": {
+-        "node": "^20.19.0 || >=22.12.0"
+-      }
+-    },
+-    "node_modules/@oxc-parser/binding-linux-s390x-gnu": {
+-      "version": "0.132.0",
+-      "resolved": "https://registry.npmjs.org/@oxc-parser/binding-linux-s390x-gnu/-/binding-linux-s390x-gnu-0.132.0.tgz",
+-      "integrity": "sha512-U6t2qbJU0ypTfyj9QV3W1Y6mITDTL8ai/OR6NUn85vyHthOvobKWgXzU4tu0EskSzlpuVFz1g0jFGulDIUKHxQ==",
+-      "cpu": [
+-        "s390x"
+-      ],
+-      "libc": [
+-        "glibc"
+-      ],
+-      "license": "MIT",
+-      "optional": true,
+-      "os": [
+-        "linux"
+-      ],
+-      "engines": {
+-        "node": "^20.19.0 || >=22.12.0"
+-      }
+-    },
+-    "node_modules/@oxc-parser/binding-linux-x64-gnu": {
+-      "version": "0.132.0",
+-      "resolved": "https://registry.npmjs.org/@oxc-parser/binding-linux-x64-gnu/-/binding-linux-x64-gnu-0.132.0.tgz",
+-      "integrity": "sha512-WcEaSNHFk8yz5YFlQQAlhq6jOFmZBB/RKE7uzhyCIf+pF1Lmv9gUH4221mle2Gd9iHyWT3ySNph8yZgb1xYdWg==",
+-      "cpu": [
+-        "x64"
+-      ],
+-      "libc": [
+-        "glibc"
+-      ],
+-      "license": "MIT",
+-      "optional": true,
+-      "os": [
+-        "linux"
+-      ],
+-      "engines": {
+-        "node": "^20.19.0 || >=22.12.0"
+-      }
+-    },
+-    "node_modules/@oxc-parser/binding-linux-x64-musl": {
+-      "version": "0.132.0",
+-      "resolved": "https://registry.npmjs.org/@oxc-parser/binding-linux-x64-musl/-/binding-linux-x64-musl-0.132.0.tgz",
+-      "integrity": "sha512-iQrV4iJzQgRwK3BWRmQl1C3C6g3wYpXN2WLdQdyR+efoUnncdShZAVp9OgcojtlD3MDRbuOMGG3SjxF4fL4nlQ==",
+-      "cpu": [
+-        "x64"
+-      ],
+-      "libc": [
+-        "musl"
+-      ],
+-      "license": "MIT",
+-      "optional": true,
+-      "os": [
+-        "linux"
+-      ],
+-      "engines": {
+-        "node": "^20.19.0 || >=22.12.0"
+-      }
+-    },
+-    "node_modules/@oxc-parser/binding-openharmony-arm64": {
+-      "version": "0.132.0",
+-      "resolved": "https://registry.npmjs.org/@oxc-parser/binding-openharmony-arm64/-/binding-openharmony-arm64-0.132.0.tgz",
+-      "integrity": "sha512-FWzmUGrZ6GUby4U7WIwcCtab6tdmlTO3xTRRKyb5kjIJVEiaUAT8animUG/nK8ZCA8gkRkPOTId4rl6uTqUmJQ==",
+-      "cpu": [
+-        "arm64"
+-      ],
+-      "license": "MIT",
+-      "optional": true,
+-      "os": [
+-        "openharmony"
+-      ],
+-      "engines": {
+-        "node": "^20.19.0 || >=22.12.0"
+-      }
+-    },
+-    "node_modules/@oxc-parser/binding-wasm32-wasi": {
+-      "version": "0.132.0",
+-      "resolved": "https://registry.npmjs.org/@oxc-parser/binding-wasm32-wasi/-/binding-wasm32-wasi-0.132.0.tgz",
+-      "integrity": "sha512-TlbMppxJI5CjWDes0QaP6G3aneVg1yikBu5QYI+DUShF9WDL66ccgKFNNGmi/Wybtszw6hxwAvv76T4DaPKnHw==",
+-      "cpu": [
+-        "wasm32"
+-      ],
+-      "license": "MIT",
+-      "optional": true,
+-      "dependencies": {
+-        "@emnapi/core": "1.10.0",
+-        "@emnapi/runtime": "1.10.0",
+-        "@napi-rs/wasm-runtime": "^1.1.4"
+-      },
+-      "engines": {
+-        "node": "^20.19.0 || >=22.12.0"
+-      }
+-    },
+-    "node_modules/@oxc-parser/binding-win32-arm64-msvc": {
+-      "version": "0.132.0",
+-      "resolved": "https://registry.npmjs.org/@oxc-parser/binding-win32-arm64-msvc/-/binding-win32-arm64-msvc-0.132.0.tgz",
+-      "integrity": "sha512-RH/NbFjGKqdUAUi7Oh3LQPxUk2hsWFEEQ38HSnbRQT8QjBZFKqL1fMbmsB3N4jy/KPh9iX94+9dmkEMBBbambw==",
+-      "cpu": [
+-        "arm64"
+-      ],
+-      "license": "MIT",
+-      "optional": true,
+-      "os": [
+-        "win32"
+-      ],
+-      "engines": {
+-        "node": "^20.19.0 || >=22.12.0"
+-      }
+-    },
+-    "node_modules/@oxc-parser/binding-win32-ia32-msvc": {
+-      "version": "0.132.0",
+-      "resolved": "https://registry.npmjs.org/@oxc-parser/binding-win32-ia32-msvc/-/binding-win32-ia32-msvc-0.132.0.tgz",
+-      "integrity": "sha512-JUr4jQY9jxoIB/YTLXr6XofSi5xikj6p5/Ns1h0VOBDT0j1jKU+kMsv2xxv51RwnETcXpA1Yw/9oUAfcqfaqEA==",
+-      "cpu": [
+-        "ia32"
+-      ],
+-      "license": "MIT",
+-      "optional": true,
+-      "os": [
+-        "win32"
+-      ],
+-      "engines": {
+-        "node": "^20.19.0 || >=22.12.0"
+-      }
+-    },
+-    "node_modules/@oxc-parser/binding-win32-x64-msvc": {
+-      "version": "0.132.0",
+-      "resolved": "https://registry.npmjs.org/@oxc-parser/binding-win32-x64-msvc/-/binding-win32-x64-msvc-0.132.0.tgz",
+-      "integrity": "sha512-2dapgHpA5X8DSXF4AU36hJWYf6zP0tKjMXFRAZFBD62pkevW/uhFDXoFH9Y/3Fd2EtDrw5ByNnR1wVE9X9y0SQ==",
+-      "cpu": [
+-        "x64"
+-      ],
+-      "license": "MIT",
+-      "optional": true,
+-      "os": [
+-        "win32"
+-      ],
+-      "engines": {
+-        "node": "^20.19.0 || >=22.12.0"
+-      }
+-    },
+-    "node_modules/@oxc-project/types": {
+-      "version": "0.132.0",
+-      "resolved": "https://registry.npmjs.org/@oxc-project/types/-/types-0.132.0.tgz",
+-      "integrity": "sha512-FESMOxil5Se014ui/Eq8fT5uHJo6nIRwH0PfJrZJXs6Gek3ZVFOrpUv3YIZT20m+extU98Hg1Ym72U58rlsxUQ==",
+-      "license": "MIT",
+-      "optional": true,
+-      "funding": {
+-        "url": "https://github.com/sponsors/Boshen"
+-      }
+-    },
+     "node_modules/@pkgjs/parseargs": {
+       "version": "0.11.0",
+       "resolved": "https://registry.npmjs.org/@pkgjs/parseargs/-/parseargs-0.11.0.tgz",
+@@ -2040,16 +1483,6 @@
+         "tslib": "^2.4.0"
+       }
+     },
+-    "node_modules/@tybys/wasm-util": {
+-      "version": "0.10.3",
+-      "resolved": "https://registry.npmjs.org/@tybys/wasm-util/-/wasm-util-0.10.3.tgz",
+-      "integrity": "sha512-F3fo1MYrRJYL3zER0OUOmkutjr1Vp23m7OsSgp7nq4SP6OqX6C/56XFIPAl5bt3zaBRjmW7SGz3u/6LwFpYcOg==",
+-      "license": "MIT",
+-      "optional": true,
+-      "dependencies": {
+-        "tslib": "^2.4.0"
+-      }
+-    },
+     "node_modules/@types/body-scroll-lock": {
+       "version": "3.1.2",
+       "resolved": "https://registry.npmjs.org/@types/body-scroll-lock/-/body-scroll-lock-3.1.2.tgz",
+@@ -3018,12 +2451,6 @@
+         "node": ">= 6"
+       }
+     },
+-    "node_modules/cjs-module-lexer": {
+-      "version": "2.3.0",
+-      "resolved": "https://registry.npmjs.org/cjs-module-lexer/-/cjs-module-lexer-2.3.0.tgz",
+-      "integrity": "sha512-lmNyBzi6iYiqyrExTctfmjd8tInx+dHu9PBomTfH5RXS53c27JMFJgzNv5TyAnm3PgGf+MLy0+Ws41/HlVxdKQ==",
+-      "license": "MIT"
+-    },
+     "node_modules/clean-stack": {
+       "version": "2.2.0",
+       "resolved": "https://registry.npmjs.org/clean-stack/-/clean-stack-2.2.0.tgz",
+@@ -3305,41 +2732,6 @@
+         "url": "https://github.com/sponsors/ljharb"
+       }
+     },
+-    "node_modules/dc-polyfill": {
+-      "version": "0.1.11",
+-      "resolved": "https://registry.npmjs.org/dc-polyfill/-/dc-polyfill-0.1.11.tgz",
+-      "integrity": "sha512-TyyeGcjx0YeThAI9fTFtgsvj5qd4R+aGfVmXiUhevbgzWFDr7IK4tv4YjE6jaGzLHQTchk4h7DHdr5q4WGgaZw==",
+-      "license": "MIT",
+-      "engines": {
+-        "node": ">=12.17"
+-      }
+-    },
+-    "node_modules/dd-trace": {
+-      "version": "6.23.0",
+-      "resolved": "https://registry.npmjs.org/dd-trace/-/dd-trace-6.23.0.tgz",
+-      "integrity": "sha512-fIZEJ+7ye+FqyYMtfswk8NiJVaN8h/IENHSUK37NbPw15ynkND1HI1v9gm3E2g9CHpaLoZpgmbe2EX4qQI5Zkw==",
+-      "license": "(Apache-2.0 OR BSD-3-Clause)",
+-      "dependencies": {
+-        "dc-polyfill": "^0.1.11",
+-        "import-in-the-middle": "3.5.3",
+-        "opentracing": ">=0.14.7"
+-      },
+-      "engines": {
+-        "node": ">=22"
+-      },
+-      "optionalDependencies": {
+-        "@datadog/libdatadog": "^0.21.0",
+-        "@datadog/libdatadog-extras": "^0.21.0",
+-        "@datadog/native-appsec": "11.0.3",
+-        "@datadog/native-iast-taint-tracking": "4.2.1",
+-        "@datadog/native-metrics": "4.0.0",
+-        "@datadog/pprof": "5.20.0",
+-        "@datadog/wasm-js-rewriter": "5.0.4",
+-        "@opentelemetry/api": ">=1.0.0 <1.10.0",
+-        "@opentelemetry/api-logs": "<1.0.0",
+-        "oxc-parser": "^0.132.0"
+-      }
+-    },
+     "node_modules/debug": {
+       "version": "4.4.3",
+       "resolved": "https://registry.npmjs.org/debug/-/debug-4.4.3.tgz",
+@@ -3628,12 +3020,6 @@
+         "node": ">= 0.4"
+       }
+     },
+-    "node_modules/es-module-lexer": {
+-      "version": "3.0.4",
+-      "resolved": "https://registry.npmjs.org/es-module-lexer/-/es-module-lexer-3.0.4.tgz",
+-      "integrity": "sha512-BldNY5mwkVu+cQ5Ymn3e6hB9Sx8XHx4ZevWbiUyZbfKxJxYO27Hf0wfzkxIaD5CAJMaGl3YspKELj0ff/7nCMA==",
+-      "license": "MIT"
+-    },
+     "node_modules/es-object-atoms": {
+       "version": "1.1.1",
+       "resolved": "https://registry.npmjs.org/es-object-atoms/-/es-object-atoms-1.1.1.tgz",
+@@ -4875,20 +4261,6 @@
+         "url": "https://github.com/sponsors/sindresorhus"
+       }
+     },
+-    "node_modules/import-in-the-middle": {
+-      "version": "3.5.3",
+-      "resolved": "https://registry.npmjs.org/import-in-the-middle/-/import-in-the-middle-3.5.3.tgz",
+-      "integrity": "sha512-usm/IiY63VtOyx/dm7uEoZV+EsanCDmwRUroQZIkFLGu1NVXZ8mZqIOhaN4QIJ7EsbMTuQbJXwCySCx+ozMA8g==",
+-      "license": "Apache-2.0",
+-      "dependencies": {
+-        "cjs-module-lexer": "^2.2.0",
+-        "es-module-lexer": "^3.0.3",
+-        "module-details-from-path": "^1.0.4"
+-      },
+-      "engines": {
+-        "node": ">=18"
+-      }
+-    },
+     "node_modules/imurmurhash": {
+       "version": "0.1.4",
+       "resolved": "https://registry.npmjs.org/imurmurhash/-/imurmurhash-0.1.4.tgz",
+@@ -5864,16 +5236,6 @@
+         "loose-envify": "cli.js"
+       }
+     },
+-    "node_modules/lru-cache": {
+-      "version": "7.18.3",
+-      "resolved": "https://registry.npmjs.org/lru-cache/-/lru-cache-7.18.3.tgz",
+-      "integrity": "sha512-jumlc0BIUrS3qJGgIkWZsyfAM7NCWiBcCDhnd+3NNM5KbBmLTgHVfWBcg6W+rLUsIpzpERPsvwUP7CckAQSOoA==",
+-      "license": "ISC",
+-      "optional": true,
+-      "engines": {
+-        "node": ">=12"
+-      }
+-    },
+     "node_modules/math-intrinsics": {
+       "version": "1.1.0",
+       "resolved": "https://registry.npmjs.org/math-intrinsics/-/math-intrinsics-1.1.0.tgz",
+@@ -5975,12 +5337,6 @@
+         "node": ">=16 || 14 >=14.17"
+       }
+     },
+-    "node_modules/module-details-from-path": {
+-      "version": "1.0.4",
+-      "resolved": "https://registry.npmjs.org/module-details-from-path/-/module-details-from-path-1.0.4.tgz",
+-      "integrity": "sha512-EGWKgxALGMgzvxYF1UyGTy0HXX/2vHLkw6+NvDKW2jypWbHpjQuj4UMcqQWXHERJhVGKikolT06G3bcKe4fi7w==",
+-      "license": "MIT"
+-    },
+     "node_modules/mrmime": {
+       "version": "1.0.1",
+       "resolved": "https://registry.npmjs.org/mrmime/-/mrmime-1.0.1.tgz",
+@@ -6160,13 +5516,6 @@
+         "node": "^10 || ^12 || >=14"
+       }
+     },
+-    "node_modules/node-addon-api": {
+-      "version": "6.1.0",
+-      "resolved": "https://registry.npmjs.org/node-addon-api/-/node-addon-api-6.1.0.tgz",
+-      "integrity": "sha512-+eawOlIgy680F0kBzPUNFhMZGtJ1YmqM6l4+Crf4IkImjYrO/mqPwRMh352g23uIaQKFItcQ64I7KMaJxHgAVA==",
+-      "license": "MIT",
+-      "optional": true
+-    },
+     "node_modules/node-exports-info": {
+       "version": "1.6.2",
+       "resolved": "https://registry.npmjs.org/node-exports-info/-/node-exports-info-1.6.2.tgz",
+@@ -6216,18 +5565,6 @@
+         }
+       }
+     },
+-    "node_modules/node-gyp-build": {
+-      "version": "3.9.0",
+-      "resolved": "https://registry.npmjs.org/node-gyp-build/-/node-gyp-build-3.9.0.tgz",
+-      "integrity": "sha512-zLcTg6P4AbcHPq465ZMFNXx7XpKKJh+7kkN699NiQWisR2uWYOWNWqRHAmbnmKiL4e9aLSlmy5U7rEMUXV59+A==",
+-      "license": "MIT",
+-      "optional": true,
+-      "bin": {
+-        "node-gyp-build": "bin.js",
+-        "node-gyp-build-optional": "optional.js",
+-        "node-gyp-build-test": "build-test.js"
+-      }
+-    },
+     "node_modules/node-releases": {
+       "version": "2.0.55",
+       "resolved": "https://registry.npmjs.org/node-releases/-/node-releases-2.0.55.tgz",
+@@ -6444,15 +5781,6 @@
+         "opener": "bin/opener-bin.js"
+       }
+     },
+-    "node_modules/opentracing": {
+-      "version": "0.14.7",
+-      "resolved": "https://registry.npmjs.org/opentracing/-/opentracing-0.14.7.tgz",
+-      "integrity": "sha512-vz9iS7MJ5+Bp1URw8Khvdyw1H/hGvzHWlKQ7eRrQojSCDL1/SrWfrY9QebLw97n2deyRtzHRC3MkQfVNUCo91Q==",
+-      "license": "Apache-2.0",
+-      "engines": {
+-        "node": ">=0.10"
+-      }
+-    },
+     "node_modules/optionator": {
+       "version": "0.9.4",
+       "resolved": "https://registry.npmjs.org/optionator/-/optionator-0.9.4.tgz",
+@@ -6489,44 +5817,6 @@
+         "url": "https://github.com/sponsors/ljharb"
+       }
+     },
+-    "node_modules/oxc-parser": {
+-      "version": "0.132.0",
+-      "resolved": "https://registry.npmjs.org/oxc-parser/-/oxc-parser-0.132.0.tgz",
+-      "integrity": "sha512-+0LAPHaqtfQlvWdpaAa09SmOaZZgP8C552xosEkGJ4+ruEwP1Vgx+sqBgcBCNfR6KDCmagGOZTde8wmAvcI/Hg==",
+-      "license": "MIT",
+-      "optional": true,
+-      "dependencies": {
+-        "@oxc-project/types": "^0.132.0"
+-      },
+-      "engines": {
+-        "node": "^20.19.0 || >=22.12.0"
+-      },
+-      "funding": {
+-        "url": "https://github.com/sponsors/Boshen"
+-      },
+-      "optionalDependencies": {
+-        "@oxc-parser/binding-android-arm-eabi": "0.132.0",
+-        "@oxc-parser/binding-android-arm64": "0.132.0",
+-        "@oxc-parser/binding-darwin-arm64": "0.132.0",
+-        "@oxc-parser/binding-darwin-x64": "0.132.0",
+-        "@oxc-parser/binding-freebsd-x64": "0.132.0",
+-        "@oxc-parser/binding-linux-arm-gnueabihf": "0.132.0",
+-        "@oxc-parser/binding-linux-arm-musleabihf": "0.132.0",
+-        "@oxc-parser/binding-linux-arm64-gnu": "0.132.0",
+-        "@oxc-parser/binding-linux-arm64-musl": "0.132.0",
+-        "@oxc-parser/binding-linux-ppc64-gnu": "0.132.0",
+-        "@oxc-parser/binding-linux-riscv64-gnu": "0.132.0",
+-        "@oxc-parser/binding-linux-riscv64-musl": "0.132.0",
+-        "@oxc-parser/binding-linux-s390x-gnu": "0.132.0",
+-        "@oxc-parser/binding-linux-x64-gnu": "0.132.0",
+-        "@oxc-parser/binding-linux-x64-musl": "0.132.0",
+-        "@oxc-parser/binding-openharmony-arm64": "0.132.0",
+-        "@oxc-parser/binding-wasm32-wasi": "0.132.0",
+-        "@oxc-parser/binding-win32-arm64-msvc": "0.132.0",
+-        "@oxc-parser/binding-win32-ia32-msvc": "0.132.0",
+-        "@oxc-parser/binding-win32-x64-msvc": "0.132.0"
+-      }
+-    },
+     "node_modules/p-limit": {
+       "version": "3.1.0",
+       "resolved": "https://registry.npmjs.org/p-limit/-/p-limit-3.1.0.tgz",
+@@ -7497,13 +6787,6 @@
+       "integrity": "sha512-1NNCs6uurfkVbeXG4S8JFT9t19m45ICnif8zWLd5oPSZ50QnwMfK+H3jv408d4jw/7Bttv5axS5IiHoLaVNHeQ==",
+       "license": "MIT"
+     },
+-    "node_modules/pprof-format": {
+-      "version": "2.3.2",
+-      "resolved": "https://registry.npmjs.org/pprof-format/-/pprof-format-2.3.2.tgz",
+-      "integrity": "sha512-fcMM+sgKMOveSurz7i0BMHfy1hHNnI9+VWjd4kdclqQjSTuiHWaP69DGwvkw3zcLkM/F76LhVIKvPyrxmp6iiw==",
+-      "license": "MIT",
+-      "optional": true
+-    },
+     "node_modules/prelude-ls": {
+       "version": "1.2.1",
+       "resolved": "https://registry.npmjs.org/prelude-ls/-/prelude-ls-1.2.1.tgz",
+@@ -8265,16 +7548,6 @@
+         "atomic-sleep": "^1.0.0"
+       }
+     },
+-    "node_modules/source-map": {
+-      "version": "0.8.0",
+-      "resolved": "https://registry.npmjs.org/source-map/-/source-map-0.8.0.tgz",
+-      "integrity": "sha512-d8EqvL+k/SOXCreS/SUzg2ciyHqBBLcN/yuRjFsbvVhHTE2pgei7oAhmPM7kWFbkX6OSMQfUq4KbkF3au9lhYQ==",
+-      "license": "BSD-3-Clause",
+-      "optional": true,
+-      "engines": {
+-        "node": ">= 12"
+-      }
+-    },
+     "node_modules/source-map-js": {
+       "version": "1.2.2",
+       "resolved": "https://registry.npmjs.org/source-map-js/-/source-map-js-1.2.2.tgz",
+@@ -9025,7 +8298,7 @@
+       "version": "4.3.4",
+       "resolved": "https://registry.npmjs.org/typescript/-/typescript-4.3.4.tgz",
+       "integrity": "sha512-uauPG7XZn9F/mo+7MrsRjyvbxFpzemRjKEZXS4AK83oP2KKOJPvb+9cO/gmnv8arWZvhnjVOXz7B49m1l0e9Ew==",
+-      "devOptional": true,
++      "dev": true,
+       "license": "Apache-2.0",
+       "bin": {
+         "tsc": "bin/tsc",
+diff --git a/services/frontend/package.json b/services/frontend/package.json
+index 94391cd9..ce7c5fff 100644
+--- a/services/frontend/package.json
++++ b/services/frontend/package.json
+@@ -3,10 +3,10 @@
+   "version": "1.4.0",
+   "license": "MIT",
+   "scripts": {
+-    "dev": "NODE_OPTIONS='--require dd-trace/init --require next-logger' next dev",
+-    "prod": "next build && NODE_OPTIONS='--require dd-trace/init --require next-logger' next start",
++    "dev": "NODE_OPTIONS='--require next-logger' next dev",
++    "prod": "next build && NODE_OPTIONS='--require next-logger' next start",
+     "build": "next build",
+-    "start": "NODE_OPTIONS='--require dd-trace/init --require next-logger' next start",
++    "start": "NODE_OPTIONS='--require next-logger' next start",
+     "analyze": "BUNDLE_ANALYZE=both next build",
+     "lint": "next lint",
+     "prettier-fix": "prettier --write .",
+@@ -21,7 +21,6 @@
+     "body-scroll-lock": "^4.0.0-beta.0",
+     "clsx": "^1.1.1",
+     "code-stash": "https://origin-static-assets.s3.amazonaws.com/corp-node-packages/master/code-stash-v1.0.5.tgz",
+-    "dd-trace": "^6.23.0",
+     "keen-slider": "^6.6.3",
+     "lodash.random": "^3.2.0",
+     "lodash.throttle": "^4.1.1",
+diff --git a/services/nginx/Dockerfile b/services/nginx/Dockerfile
+index 5d036ac1..1948952d 100644
+--- a/services/nginx/Dockerfile
++++ b/services/nginx/Dockerfile
+@@ -1,20 +1,13 @@
+ ARG NGINX_VERSION=1.28.0
+ 
+-FROM nginx:$NGINX_VERSION
+-
+-# Accept the architecture from Buildx
+-ARG TARGETARCH
+-ARG DATADOG_VERSION=v1.8.0
++# The -otel variant of the official nginx image ships the nginx OpenTelemetry module, ngx_otel_module
++# (https://nginx.org/en/docs/ngx_otel_module.html), in place of the nginx-datadog module.
++FROM nginx:$NGINX_VERSION-otel
+ 
+ RUN apt-get update \
+   && apt-get install -y gettext-base curl \
+   && apt-get clean \
+-  && rm -rf /var/lib/apt/lists/* \
+-  && FILENAME="ngx_http_datadog_module-appsec-${TARGETARCH}-${NGINX_VERSION}.so.tgz" \
+-  && curl -sSL -o "${FILENAME}" "https://github.com/DataDog/nginx-datadog/releases/download/${DATADOG_VERSION}/${FILENAME}" \
+-  && tar -xzvf "${FILENAME}" \
+-  && mv ngx_http_datadog_module.so /usr/lib/nginx/modules/ngx_http_datadog_module.so \
+-  && rm "${FILENAME}"
++  && rm -rf /var/lib/apt/lists/*
+ 
+ COPY nginx.conf /etc/nginx/nginx.conf
+ COPY default.conf.template /etc/nginx/conf.d/default.conf.template
+diff --git a/services/nginx/docker-entrypoint.sh b/services/nginx/docker-entrypoint.sh
+index a67fdb1a..84c5b7ed 100644
+--- a/services/nginx/docker-entrypoint.sh
++++ b/services/nginx/docker-entrypoint.sh
+@@ -60,6 +60,25 @@ fi
+ 
+ export SSL_LISTEN_BLOCK
+ 
++# nginx OpenTelemetry module settings, from the OTEL_* variables of the container. The module exports OTLP over
++# gRPC only, to host:port without a scheme: NGINX_OTEL_EXPORTER_ENDPOINT. Without it, tracing stays off.
++if [ -n "${NGINX_OTEL_EXPORTER_ENDPOINT:-}" ]; then
++    {
++        echo "otel_exporter { endpoint ${NGINX_OTEL_EXPORTER_ENDPOINT}; }"
++        echo "otel_service_name ${OTEL_SERVICE_NAME:-service-proxy};"
++        # Trace the requests, except the scrapes of stub_status (status.conf, port 81) by the nginx receiver of the
++        # daemon OpenTelemetry Collector
++        echo "map \$server_port \$otel_trace_enabled { 81 off; default on; }"
++        echo "otel_trace \$otel_trace_enabled;"
++        # Continue the trace of the incoming request, and propagate W3C trace context to the upstream services
++        echo "otel_trace_context propagate;"
++        # OTEL_RESOURCE_ATTRIBUTES: key=value pairs separated by commas, as otel_resource_attr directives
++        echo "${OTEL_RESOURCE_ATTRIBUTES:-}" | tr ',' '\n' | while IFS='=' read -r key value; do
++            if [ -n "$key" ]; then echo "otel_resource_attr ${key} \"${value}\";"; fi
++        done
++    } > /etc/nginx/conf.d/otel.conf
++fi
++
+ # Substitute all relevant variables in the template and output the final config
+ envsubst '$NGINX_RESOLVER $ADS_A_UPSTREAM $ADS_B_UPSTREAM $UPSTREAM_CONFIG $ADS_SERVICE_B_BLOCK $SSL_LISTEN_BLOCK' < /etc/nginx/conf.d/default.conf.template > /etc/nginx/conf.d/default.conf
+ 
+diff --git a/services/nginx/nginx.conf b/services/nginx/nginx.conf
+index f9296fd9..36c78402 100644
+--- a/services/nginx/nginx.conf
++++ b/services/nginx/nginx.conf
+@@ -1,5 +1,6 @@
+-load_module /usr/lib/nginx/modules/ngx_http_datadog_module.so;
+-thread_pool waf_thread_pool threads=4 max_queue=128;
++# nginx OpenTelemetry module of the nginx:<version>-otel image, in place of the nginx-datadog module
++# (ADAPT-EXISTING-CONFIG.md S-15). docker-entrypoint.sh writes its settings to conf.d/otel.conf.
++load_module /usr/lib/nginx/modules/ngx_otel_module.so;
+ 
+ events {
+     worker_connections 1024;
+@@ -8,8 +9,6 @@ events {
+ 
+ http {
+     include /etc/nginx/conf.d/*.conf;
+-    datadog_appsec_enabled on;
+-    datadog_waf_thread_pool_name waf_thread_pool;
+ 
+     log_format main '$remote_addr - $remote_user [$time_local] '
+                         '"$request" $status $body_bytes_sent '

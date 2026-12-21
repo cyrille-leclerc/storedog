@@ -1,0 +1,76 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  ports:
+    - port: 5432
+      name: postgres
+  clusterIP: None
+  selector:
+    app: store-db
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  labels:
+    app: store-db
+    team: database
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: store-db
+  template:
+    metadata:
+      labels:
+        app: store-db
+        team: database
+      annotations:
+        # Service identity of the logs, read by k8s_attributes, in place of the tags.datadoghq.com labels (C-03)
+        resource.opentelemetry.io/service.name: store-db
+        resource.opentelemetry.io/service.version: "15.0"
+        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/postgres.logs (C-03)
+        resource.opentelemetry.io/datadog.log.source: postgresql
+        # Metrics: the postgresql receiver of the daemon OpenTelemetry Collector, in place of the Datadog Agent check (C-12,
+        # k8s-manifests/opentelemetry/values.yaml)
+    spec:
+      containers:
+        - name: postgres
+          image: storedog-local/postgres:otel
+          ports:
+            - containerPort: 5432
+              name: postgres
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: storedog-secrets
+                  key: POSTGRES_PASSWORD
+          volumeMounts:
+            - name: postgres-data
+              mountPath: /var/lib/postgresql/data
+            - name: postgres-logs
+              mountPath: /var/log/pg_log
+  volumeClaimTemplates:
+    - metadata:
+        name: postgres-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 10Gi
+    - metadata:
+        name: postgres-logs
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

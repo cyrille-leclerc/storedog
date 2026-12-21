@@ -1,0 +1,147 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+spec:
+  ports:
+    - port: 3000
+      targetPort: 3000
+      name: http
+  selector:
+    app: store-frontend-api
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  labels:
+    app: store-frontend-api
+    team: frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: store-frontend-api
+  template:
+    metadata:
+      labels:
+        app: store-frontend-api
+        team: frontend
+        # No Datadog SDK injection by the Datadog Cluster Agent's Admission Controller (O-05)
+        admission.datadoghq.com/enabled: "false"
+      annotations:
+        # Upstream OpenTelemetry SDK injected by the OpenTelemetry Operator (O-05, O-07)
+        instrumentation.opentelemetry.io/inject-nodejs: opentelemetry-operator-system/opentelemetry-kube-stack
+        # Service identity, read by k8s_attributes in the OpenTelemetry Collectors and by the SDK (C-03, S-08).
+        # It replaces DD_SERVICE, DD_ENV, and DD_VERSION (S-15).
+        resource.opentelemetry.io/service.name: store-frontend-api
+        resource.opentelemetry.io/service.version: "1.0.0"
+        resource.opentelemetry.io/deployment.environment.name: storedog-upstream
+        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/frontend.logs (C-03)
+        resource.opentelemetry.io/datadog.log.source: nodejs
+    spec:
+      volumes:
+        - name: feature-flags-config
+          configMap:
+            name: feature-flags-config
+      initContainers:
+        - name: wait-for-backend
+          image: busybox:1.37.0
+          command: ['sh', '-c', 'until nc -z backend 4000; do echo waiting for backend; sleep 2; done;']
+      containers:
+        - name: frontend
+          image: storedog-local/frontend:otel
+          ports:
+            - containerPort: 3000
+          # Same steps as "npm run prod" of package.json, without its NODE_OPTIONS, which would replace the --require of
+          # the upstream OpenTelemetry SDK for Node.js that the OpenTelemetry Operator injects in NODE_OPTIONS (S-15).
+          # Kubernetes expands $(NODE_OPTIONS) from the container's environment. next build runs without the SDK.
+          command: ["sh", "-c", "NODE_OPTIONS= npx next build && NODE_OPTIONS=\"$(NODE_OPTIONS) --require next-logger\" exec npx next start"]
+          env:
+            # Logs: the daemon OpenTelemetry Collector tails the standard output, so the SDK doesn't also export them (S-10, S-14)
+            - name: OTEL_LOGS_EXPORTER
+              value: none
+            - name: NEXT_PUBLIC_ADS_ROUTE
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: NEXT_PUBLIC_ADS_ROUTE
+            - name: NEXT_PUBLIC_DISCOUNTS_ROUTE
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: NEXT_PUBLIC_DISCOUNTS_ROUTE
+            - name: NEXT_PUBLIC_DBM_ROUTE
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: NEXT_PUBLIC_DBM_ROUTE
+            - name: NEXT_PUBLIC_FRONTEND_API_ROUTE
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: NEXT_PUBLIC_FRONTEND_API_ROUTE
+            - name: NEXT_PUBLIC_SPREE_API_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: NEXT_PUBLIC_SPREE_API_HOST
+            - name: NEXT_PUBLIC_SPREE_CLIENT_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: NEXT_PUBLIC_SPREE_CLIENT_HOST
+            - name: NEXT_PUBLIC_SPREE_IMAGE_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: NEXT_PUBLIC_SPREE_IMAGE_HOST
+            - name: NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN
+            - name: NEXT_PUBLIC_DD_VERSION_FRONTEND
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: NEXT_PUBLIC_DD_VERSION_FRONTEND
+            - name: NEXT_PUBLIC_DD_ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: DD_ENV
+            - name: NEXT_PUBLIC_DD_APPLICATION_ID
+              valueFrom:
+                secretKeyRef:
+                  name: datadog-secret
+                  key: dd_application_id
+            - name: NEXT_PUBLIC_DD_CLIENT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: datadog-secret
+                  key: dd_client_token
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "2Gi"
+          volumeMounts:
+            - name: feature-flags-config
+              mountPath: /app/featureFlags.config.json
+              subPath: featureFlags.config.json
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            initialDelaySeconds: 40
+            periodSeconds: 30
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5

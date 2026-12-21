@@ -1,0 +1,56 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  ports:
+    - port: 6379
+      name: redis
+  clusterIP: None
+  selector:
+    app: redis
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  labels:
+    app: redis
+    team: database
+spec:
+  serviceName: redis
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+        team: database
+      annotations:
+        # Service identity of the logs, read by k8s_attributes, in place of the tags.datadoghq.com labels (C-03)
+        resource.opentelemetry.io/service.name: redis
+        resource.opentelemetry.io/service.version: "6.2"
+        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/redis.logs (C-03)
+        resource.opentelemetry.io/datadog.log.source: redis
+        # Metrics: the redis receiver of the daemon OpenTelemetry Collector, in place of the Datadog Agent check (C-12,
+        # k8s-manifests/opentelemetry/values.yaml)
+    spec:
+      containers:
+        - name: redis
+          image: redis:6.2-alpine
+          ports:
+            - containerPort: 6379
+              name: redis
+          volumeMounts:
+            - name: redis-data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: redis-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

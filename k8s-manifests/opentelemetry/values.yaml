@@ -1,0 +1,54 @@
+# Overlay values of the OpenTelemetry Kube Stack Helm chart for Storedog, on top of the upstream reference values,
+# upstream/values.yaml of DataDog/opentelemetry-examples: upstream OpenTelemetry Collector Contrib, exporting to
+# Datadog's OTLP intake with the otlp_http exporter and the span_metrics connector (ADAPT-EXISTING-CONFIG.md C-14,
+# C-15, C-16). See README.md in this folder for the installation.
+
+# Cluster name and deployment environment of every OpenTelemetry Collector (C-10, C-11). The helm command of
+# README.md sets deployment.environment.name from DD_ENV, the env of the Storedog workloads.
+resourceAttributes:
+  k8s.cluster.name: "storedog-k8s"
+  deployment.environment.name: "storedog-k8s"
+
+collectors:
+  daemon:
+    config:
+      # Middleware metrics, in place of the Datadog Agent checks of the ad.datadoghq.com/<container>.checks
+      # annotations of postgres, redis, and service-proxy (C-12): the daemon OpenTelemetry Collector discovers the
+      # middleware pods of its own node, and receiver_creator adds the pod's k8s.pod.uid to their metrics.
+      extensions:
+        k8s_observer:
+          auth_type: serviceAccount
+          node: ${env:K8S_NODE_NAME}
+          observe_pods: true
+      receivers:
+        receiver_creator/middleware:
+          watch_observers: [k8s_observer]
+          receivers:
+            postgresql:
+              rule: type == "port" && port == 5432 && pod.labels["app"] == "store-db"
+              config:
+                # The monitoring user of the former Datadog Agent check, created by services/postgres
+                username: datadog
+                password: datadog
+                tls:
+                  insecure: true
+            redis:
+              rule: type == "port" && port == 6379 && pod.labels["app"] == "redis"
+            # service-proxy runs with hostNetwork, and doesn't declare port 81 of stub_status
+            # (services/nginx/status.conf): match the pod, and set the port in the endpoint.
+            nginx:
+              rule: type == "pod" && labels["app"] == "service-proxy"
+              config:
+                endpoint: 'http://`endpoint`:81/nginx_status'
+      service:
+        # Repeat the items of upstream/values.yaml: Helm replaces lists
+        extensions: [health_check, datadog, k8s_observer]
+        pipelines:
+          metrics/middleware:
+            receivers: [receiver_creator/middleware]
+            processors:
+              - k8s_attributes
+              - resource_detection/env
+              - cumulative_to_delta
+              - delta_to_rate
+            exporters: [otlp_http]

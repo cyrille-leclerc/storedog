@@ -41,4 +41,5 @@ RUN pip install --no-cache-dir -r requirements.txt
 # required to get logs out of the container
 ENTRYPOINT ["/usr/bin/dumb-init", "--"]
 
-CMD ["sh", "-c", "ddtrace-run flask run --port=2814 --host=0.0.0.0"]
+# No ddtrace-run: the OpenTelemetry Operator injects the upstream OpenTelemetry SDK for Python (S-15).
+CMD ["sh", "-c", "flask run --port=2814 --host=0.0.0.0"]

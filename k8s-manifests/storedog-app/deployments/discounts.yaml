@@ -27,13 +27,19 @@ spec:
       labels:
         app: store-discounts
         team: discounts
+        # No Datadog SDK injection by the Datadog Cluster Agent's Admission Controller (O-05)
+        admission.datadoghq.com/enabled: "false"
       annotations:
-        ad.datadoghq.com/discounts.logs: '[{"source": "python"}]'
+        # Upstream OpenTelemetry SDK injected by the OpenTelemetry Operator (O-05, O-07)
+        instrumentation.opentelemetry.io/inject-python: opentelemetry-operator-system/opentelemetry-kube-stack
+        # Service identity, read by k8s_attributes in the OpenTelemetry Collectors and by the SDK (C-03, S-08).
+        # It replaces DD_SERVICE, DD_ENV, and DD_VERSION (S-15).
+        resource.opentelemetry.io/service.name: store-discounts
+        resource.opentelemetry.io/service.version: "${DD_VERSION_DISCOUNTS}"
+        resource.opentelemetry.io/deployment.environment.name: ${DD_ENV}
+        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/discounts.logs (C-03)
+        resource.opentelemetry.io/datadog.log.source: python
     spec:
-      volumes:
-        - name: apmsocketpath
-          hostPath:
-            path: /var/run/datadog/
       initContainers:
         - name: wait-for-db
           image: busybox:1.37.0
@@ -44,6 +50,12 @@ spec:
           ports:
             - containerPort: 2814
           env:
+            # Logs: the daemon OpenTelemetry Collector tails the standard output, so the SDK doesn't also export them (S-10, S-14)
+            - name: OTEL_LOGS_EXPORTER
+              value: none
+            # Adds the trace context to the log records of Python's logging module (replaces ddtrace's patch(logging=True))
+            - name: OTEL_PYTHON_LOG_CORRELATION
+              value: "true"
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -59,23 +71,6 @@ spec:
                 configMapKeyRef:
                   name: storedog-config
                   key: DB_HOST
-            - name: DD_ENV
-              valueFrom:
-                configMapKeyRef:
-                  name: storedog-config
-                  key: DD_ENV
-            - name: DD_SERVICE
-              value: store-discounts
-            - name: DD_VERSION
-              value: ${DD_VERSION_DISCOUNTS}
-            - name: DD_RUNTIME_METRICS_ENABLED
-              value: "true"
-            - name: DD_PROFILING_ENABLED
-              value: "true"
-            - name: DD_PROFILING_ALLOCATION_ENABLED
-              value: "true"
-            - name: DD_PROFILING_TIMELINE_ENABLED
-              value: "true"
           resources:
             requests:
               memory: "128Mi"
@@ -83,6 +78,3 @@ spec:
             limits:
               memory: "256Mi"
               cpu: "200m"
-          volumeMounts:
-            - name: apmsocketpath
-              mountPath: /var/run/datadog

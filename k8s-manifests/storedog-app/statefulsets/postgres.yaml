@@ -17,8 +17,6 @@ metadata:
   labels:
     app: store-db
     team: database
-    tags.datadoghq.com/service: store-db
-    tags.datadoghq.com/version: "15.0"
 spec:
   serviceName: postgres
   replicas: 1
@@ -30,17 +28,14 @@ spec:
       labels:
         app: store-db
         team: database
-        tags.datadoghq.com/service: store-db
-        tags.datadoghq.com/version: "15.0"
       annotations:
-        ad.datadoghq.com/postgres.logs: '[{"source": "postgresql", "auto_multi_line_detection": true}]'
-        ad.datadoghq.com/postgres.checks: |
-          {
-            "postgres": {
-            "init_config": {},
-            "instances": [{"host":"%%host%%", "port":5432, "username":"datadog", "password":"datadog"}]
-            }
-          }
+        # Service identity of the logs, read by k8s_attributes, in place of the tags.datadoghq.com labels (C-03)
+        resource.opentelemetry.io/service.name: store-db
+        resource.opentelemetry.io/service.version: "15.0"
+        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/postgres.logs (C-03)
+        resource.opentelemetry.io/datadog.log.source: postgresql
+        # Metrics: the postgresql receiver of the daemon OpenTelemetry Collector, in place of the Datadog Agent check (C-12,
+        # k8s-manifests/opentelemetry/values.yaml)
     spec:
       containers:
         - name: postgres

@@ -11,7 +11,7 @@ k8s-manifests/
 ├── cluster-setup/
 │   ├── provisioner/
 │   └── storage/
-├── datadog/
+├── opentelemetry/
 └── storedog-app/
     ├── configmaps/
     ├── secrets/
@@ -20,7 +20,7 @@ k8s-manifests/
 ```
 
 - **`cluster-setup/`**: Manifests for cluster-wide components (storage and provisioner).
-- **`datadog/`**: Datadog agent manifest for observability.
+- **`opentelemetry/`**: Overlay values of the OpenTelemetry Kube Stack Helm chart: the OpenTelemetry Operator and the OpenTelemetry Collectors that send the traces, metrics, and logs to Datadog. See [`opentelemetry/README.md`](./opentelemetry/README.md).
 - **`storedog-app/`**: All manifests for the Storedog application, organized by resource type (configmaps, secrets, deployments, statefulsets).
 
 ## Cluster Prerequisites
@@ -89,7 +89,7 @@ docker build -t $REGISTRY_URL/$SERVICE_NAME:latest ./services/$SERVICE_NAME && d
 Before deploying, ensure you have the following tools installed:
 
 - **kubectl** (v1.20+ recommended): For interacting with your Kubernetes cluster.
-- **helm** (v3+): For installing the Datadog Operator.
+- **helm** (v3+): For installing cert-manager and the OpenTelemetry Kube Stack Helm chart.
 - **docker**: For building and pushing container images.
 - **envsubst**: For substituting environment variables in manifest files.
 
@@ -111,8 +111,8 @@ The deployment process uses several environment variables to template image loca
 | `DD_VERSION_NGINX`            | Version tag for nginx                       | `1.0.0`                        |
 | `ENABLE_SSL`                  | Enables TLS on the `service-proxy` (nginx) pod. `true` or `false` | `true`           |
 | `NEXT_PUBLIC_DD_VERSION_FRONTEND` | Version tag for frontend service        | `1.0.0`                        |
-| `DD_API_KEY`                  | Datadog API key (for secret creation)       | `<your-datadog-api-key>`        |
-| `DD_APP_KEY`                  | Datadog App key (for secret creation)       | `<your-datadog-app-key>`        |
+| `DD_API_KEY`                  | Datadog API key, read by the OpenTelemetry Collectors from a Secret | `<your-datadog-api-key>`        |
+| `DD_SITE`                     | Datadog site                                | `datadoghq.com`                |
 | `DD_APPLICATION_ID`           | Datadog RUM application ID (for secret creation) | `<your-datadog-rum-application-id>` |
 | `DD_CLIENT_TOKEN`             | Datadog RUM client token (for secret creation) | `<your-datadog-rum-client-token>` |
 
@@ -152,13 +152,10 @@ export ENABLE_SSL=${ENABLE_SSL:-true}
 > [!IMPORTANT]
 > Always export `ENABLE_SSL` before you run `envsubst` on `storedog-app/deployments/nginx.yaml`. If `ENABLE_SSL` is unset, `envsubst` writes an empty value and the `service-proxy` pod starts with SSL disabled and no error.
 
-The Datadog environment variable `DD_ENV` is set in two places. Update both values as needed. The commands below uses `envsubst` to update the variable values in place before applying the definition file.
-
-* The `datadog/datadog-agent.yaml` file on line 19.
-* The `storedog-app/configmaps/storedog-config.yaml` file on line 22.
-
-> [!IMPORTANT]
-> These values should match.
+`DD_ENV` is the deployment environment of Storedog in Datadog, the `env` tag. The commands below use `envsubst` to set it
+in the `resource.opentelemetry.io/deployment.environment.name` annotation of each workload, and pass it to the
+OpenTelemetry Collectors with `--set-string` (see [Deploy the OpenTelemetry Collectors](#deploy-the-opentelemetry-collectors)).
+`storedog-app/configmaps/storedog-config.yaml` also sets it, for the Datadog RUM browser SDK of the frontend.
 
 ### SSL/TLS on the service-proxy
 
@@ -172,29 +169,13 @@ export ENABLE_SSL=false
 
 To test TLS on a local cluster instead, keep `ENABLE_SSL=true` and mount a certificate and key into the `service-proxy` container at `/etc/nginx/certs/cert.pem` and `/etc/nginx/certs/key.pem`.
 
-### Deploy the Datadog Operator
+### Deploy the OpenTelemetry Collectors
 
-1. Install the Datadog Operator with Helm:
-
-```bash
-helm repo add datadog https://helm.datadoghq.com
-helm repo update
-helm install datadog-operator datadog/datadog-operator
-```
-
-2. Create a Kubernetes secret with your Datadog API and app keys:
-
-```bash
-kubectl create secret generic datadog-secret \
-  --from-literal api-key=${DD_API_KEY} \
-  --from-literal app-key=${DD_APP_KEY}
-```
-
-3. Apply the Datadog Agent definition and use `envsubst` to substitute the environment variable in the definition file.
-
-```bash
-envsubst < k8s-manifests/datadog/datadog-agent.yaml | kubectl apply -f -
-```
+Storedog sends its traces, metrics, and logs to Datadog with OpenTelemetry: the upstream OpenTelemetry SDKs in the
+workloads, and the upstream OpenTelemetry Collector Contrib, which exports to Datadog's OTLP intake. Install the
+OpenTelemetry Operator and the OpenTelemetry Collectors before Storedog: the OpenTelemetry Operator injects the SDKs
+into the `ads`, `discounts`, and `frontend` pods when they start. See [`opentelemetry/README.md`](./opentelemetry/README.md)
+for the commands. No Datadog Agent is needed.
 
 ### Deploy Cluster Setup and Storedog
 

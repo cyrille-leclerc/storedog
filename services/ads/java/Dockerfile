@@ -30,6 +30,6 @@ ENV APP_HOME=/usr/app/ \
 WORKDIR $APP_HOME
 COPY --from=temp_build_image $APP_HOME/build/libs/*.jar store-ads.jar
 
-RUN wget -O dd-java-agent.jar 'https://dtdg.co/latest-java-tracer'
-
-ENTRYPOINT ["java", "-javaagent:/usr/app/dd-java-agent.jar", "-jar", "store-ads.jar"]
+# No Java agent in the image: the OpenTelemetry Operator injects the upstream OpenTelemetry Java agent with
+# JAVA_TOOL_OPTIONS (ADAPT-EXISTING-CONFIG.md S-15: one SDK per process).
+ENTRYPOINT ["java", "-jar", "store-ads.jar"]

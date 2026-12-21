@@ -1,0 +1,115 @@
+apiVersion: v1
+items:
+- apiVersion: opentelemetry.io/v1alpha1
+  kind: Instrumentation
+  metadata:
+    annotations:
+      meta.helm.sh/release-name: opentelemetry-kube-stack
+      meta.helm.sh/release-namespace: opentelemetry-operator-system
+    creationTimestamp: "2026-12-21T14:38:13Z"
+    generation: 2
+    labels:
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/version: 0.162.0
+      helm.sh/chart: opentelemetry-kube-stack-0.29.0
+      release: opentelemetry-kube-stack
+    name: opentelemetry-kube-stack
+    namespace: opentelemetry-operator-system
+    resourceVersion: "11005"
+    uid: 9d95fddb-77a7-4709-be9c-ab9bfdd36cd8
+  spec:
+    apacheHttpd:
+      resourceRequirements: {}
+      volumeClaimTemplate:
+        metadata: {}
+        spec:
+          resources: {}
+    defaults: {}
+    dotnet:
+      env:
+      - name: OTEL_DOTNET_AUTO_HOST_RESOURCE_DETECTOR_ENABLED
+        value: "false"
+      image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-dotnet:1.20.0
+      resourceRequirements: {}
+      volumeClaimTemplate:
+        metadata: {}
+        spec:
+          resources: {}
+    env:
+    - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
+      value: delta
+    - name: OTEL_SEMCONV_STABILITY_OPT_IN
+      value: http,database,rpc,messaging
+    exporter:
+      endpoint: http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318
+    go:
+      resourceRequirements: {}
+      volumeClaimTemplate:
+        metadata: {}
+        spec:
+          resources: {}
+    java:
+      env:
+      - name: OTEL_JAVA_DISABLED_RESOURCE_PROVIDERS
+        value: io.opentelemetry.instrumentation.resources.HostResourceProvider
+      image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-java:2.34.0
+      resources: {}
+      volumeClaimTemplate:
+        metadata: {}
+        spec:
+          resources: {}
+    nginx:
+      resourceRequirements: {}
+      volumeClaimTemplate:
+        metadata: {}
+        spec:
+          resources: {}
+    nodejs:
+      env:
+      - name: OTEL_EXPORTER_OTLP_TRACES_PROTOCOL
+        value: http/protobuf
+      - name: OTEL_NODE_RESOURCE_DETECTORS
+        value: container,process,serviceinstance,env
+      image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-nodejs:0.84.1
+      resourceRequirements: {}
+      volumeClaimTemplate:
+        metadata: {}
+        spec:
+          resources: {}
+    php:
+      resourceRequirements: {}
+      volumeClaimTemplate:
+        metadata: {}
+        spec:
+          resources: {}
+    propagators:
+    - tracecontext
+    - baggage
+    - b3
+    - b3multi
+    - jaeger
+    - xray
+    - ottrace
+    python:
+      image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-python:0.67b1
+      resourceRequirements: {}
+      volumeClaimTemplate:
+        metadata: {}
+        spec:
+          resources: {}
+    resource:
+      addK8sUIDAttributes: true
+      resourceAttributes:
+        deployment.environment.name: storedog-upstream
+        k8s.cluster.name: storedog-k8s
+    ruby:
+      resourceRequirements: {}
+      volumeClaimTemplate:
+        metadata: {}
+        spec:
+          resources: {}
+    sampler:
+      type: parentbased_always_on
+kind: List
+metadata:
+  resourceVersion: ""

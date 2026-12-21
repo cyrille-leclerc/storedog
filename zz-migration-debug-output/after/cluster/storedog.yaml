@@ -1,0 +1,1467 @@
+apiVersion: v1
+items:
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    annotations:
+      deployment.kubernetes.io/revision: "3"
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{},"labels":{"app":"store-ads","team":"advertisements"},"name":"ads","namespace":"storedog"},"spec":{"replicas":1,"selector":{"matchLabels":{"app":"store-ads"}},"template":{"metadata":{"annotations":{"instrumentation.opentelemetry.io/inject-java":"opentelemetry-operator-system/opentelemetry-kube-stack","resource.opentelemetry.io/datadog.log.source":"java","resource.opentelemetry.io/deployment.environment.name":"storedog-upstream","resource.opentelemetry.io/service.name":"store-ads","resource.opentelemetry.io/service.version":"1.0.0"},"labels":{"admission.datadoghq.com/enabled":"false","app":"store-ads","team":"advertisements"}},"spec":{"containers":[{"env":[{"name":"OTEL_LOGS_EXPORTER","value":"none"},{"name":"POSTGRES_PASSWORD","valueFrom":{"secretKeyRef":{"key":"POSTGRES_PASSWORD","name":"storedog-secrets"}}},{"name":"POSTGRES_USER","valueFrom":{"configMapKeyRef":{"key":"POSTGRES_USER","name":"storedog-config"}}},{"name":"POSTGRES_HOST","valueFrom":{"configMapKeyRef":{"key":"DB_HOST","name":"storedog-config"}}}],"image":"storedog-local/ads-java:otel","name":"ads","ports":[{"containerPort":3030}],"resources":{"limits":{"cpu":"400m","memory":"512Mi"},"requests":{"cpu":"200m","memory":"256Mi"}}}]}}}}
+    creationTimestamp: "2026-12-21T14:24:57Z"
+    generation: 3
+    labels:
+      app: store-ads
+      team: advertisements
+    name: ads
+    namespace: storedog
+    resourceVersion: "12087"
+    uid: 908f6132-a99f-4091-8bbb-e7e4a35002d7
+  spec:
+    progressDeadlineSeconds: 600
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: store-ads
+    strategy:
+      rollingUpdate:
+        maxSurge: 25%
+        maxUnavailable: 25%
+      type: RollingUpdate
+    template:
+      metadata:
+        annotations:
+          instrumentation.opentelemetry.io/inject-java: opentelemetry-operator-system/opentelemetry-kube-stack
+          kubectl.kubernetes.io/restartedAt: "2026-12-21T15:35:59+01:00"
+          resource.opentelemetry.io/datadog.log.source: java
+          resource.opentelemetry.io/deployment.environment.name: storedog-upstream
+          resource.opentelemetry.io/service.name: store-ads
+          resource.opentelemetry.io/service.version: 1.0.0
+        labels:
+          admission.datadoghq.com/enabled: "false"
+          app: store-ads
+          team: advertisements
+      spec:
+        containers:
+        - env:
+          - name: OTEL_LOGS_EXPORTER
+            value: none
+          - name: POSTGRES_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                key: POSTGRES_PASSWORD
+                name: storedog-secrets
+          - name: POSTGRES_USER
+            valueFrom:
+              configMapKeyRef:
+                key: POSTGRES_USER
+                name: storedog-config
+          - name: POSTGRES_HOST
+            valueFrom:
+              configMapKeyRef:
+                key: DB_HOST
+                name: storedog-config
+          image: storedog-local/ads-java:otel
+          imagePullPolicy: IfNotPresent
+          name: ads
+          ports:
+          - containerPort: 3030
+            protocol: TCP
+          resources:
+            limits:
+              cpu: 400m
+              memory: 512Mi
+            requests:
+              cpu: 200m
+              memory: 256Mi
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+        dnsPolicy: ClusterFirst
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+  status:
+    availableReplicas: 1
+    conditions:
+    - lastTransitionTime: "2026-12-21T14:24:59Z"
+      lastUpdateTime: "2026-12-21T14:24:59Z"
+      message: Deployment has minimum availability.
+      reason: MinimumReplicasAvailable
+      status: "True"
+      type: Available
+    - lastTransitionTime: "2026-12-21T14:24:57Z"
+      lastUpdateTime: "2026-12-21T14:47:58Z"
+      message: ReplicaSet "ads-75fcf76549" has successfully progressed.
+      reason: NewReplicaSetAvailable
+      status: "True"
+      type: Progressing
+    observedGeneration: 3
+    readyReplicas: 1
+    replicas: 1
+    terminatingReplicas: 0
+    updatedReplicas: 1
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    annotations:
+      deployment.kubernetes.io/revision: "3"
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{},"labels":{"app":"store-backend","team":"backend"},"name":"backend","namespace":"storedog"},"spec":{"replicas":1,"selector":{"matchLabels":{"app":"store-backend"}},"template":{"metadata":{"annotations":{"resource.opentelemetry.io/datadog.log.source":"ruby","resource.opentelemetry.io/deployment.environment.name":"storedog-upstream","resource.opentelemetry.io/service.name":"store-backend","resource.opentelemetry.io/service.version":"1.0.0"},"labels":{"admission.datadoghq.com/enabled":"false","app":"store-backend","team":"backend"}},"spec":{"containers":[{"env":[{"name":"OTEL_EXPORTER_OTLP_ENDPOINT","value":"http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318"},{"name":"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE","value":"delta"},{"name":"OTEL_SEMCONV_STABILITY_OPT_IN","value":"http,database,rpc,messaging"},{"name":"OTEL_PROPAGATORS","value":"tracecontext,baggage"},{"name":"OTEL_SERVICE_NAME","valueFrom":{"fieldRef":{"fieldPath":"metadata.annotations['resource.opentelemetry.io/service.name']"}}},{"name":"OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME","valueFrom":{"fieldRef":{"fieldPath":"metadata.annotations['resource.opentelemetry.io/deployment.environment.name']"}}},{"name":"OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION","valueFrom":{"fieldRef":{"fieldPath":"metadata.annotations['resource.opentelemetry.io/service.version']"}}},{"name":"OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME","value":"backend"},{"name":"OTEL_RESOURCE_ATTRIBUTES_POD_NAME","valueFrom":{"fieldRef":{"fieldPath":"metadata.name"}}},{"name":"OTEL_RESOURCE_ATTRIBUTES_POD_UID","valueFrom":{"fieldRef":{"fieldPath":"metadata.uid"}}},{"name":"OTEL_RESOURCE_ATTRIBUTES_NODE_NAME","valueFrom":{"fieldRef":{"fieldPath":"spec.nodeName"}}},{"name":"OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE","valueFrom":{"fieldRef":{"fieldPath":"metadata.namespace"}}},{"name":"OTEL_RESOURCE_ATTRIBUTES","value":"deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION)"},{"name":"OTEL_LOGS_EXPORTER","value":"none"},{"name":"REDIS_URL","valueFrom":{"configMapKeyRef":{"key":"REDIS_URL","name":"storedog-config"}}},{"name":"DB_HOST","valueFrom":{"configMapKeyRef":{"key":"DB_HOST","name":"storedog-config"}}},{"name":"DB_PORT","valueFrom":{"configMapKeyRef":{"key":"DB_PORT","name":"storedog-config"}}},{"name":"POSTGRES_USER","valueFrom":{"configMapKeyRef":{"key":"POSTGRES_USER","name":"storedog-config"}}},{"name":"POSTGRES_PASSWORD","valueFrom":{"secretKeyRef":{"key":"POSTGRES_PASSWORD","name":"storedog-secrets"}}},{"name":"RAILS_ENV","valueFrom":{"configMapKeyRef":{"key":"RAILS_ENV","name":"storedog-config"}}},{"name":"DB_POOL","valueFrom":{"configMapKeyRef":{"key":"DB_POOL","name":"storedog-config"}}},{"name":"MAX_THREADS","valueFrom":{"configMapKeyRef":{"key":"MAX_THREADS","name":"storedog-config"}}}],"image":"storedog-local/backend:otel","name":"backend","ports":[{"containerPort":4000}],"resources":{"limits":{"cpu":"500m","memory":"1Gi"},"requests":{"cpu":"250m","memory":"512Mi"}}}],"initContainers":[{"command":["sh","-c","until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done;"],"image":"busybox:1.37.0","name":"wait-for-db"}]}}}}
+    creationTimestamp: "2026-12-21T14:24:57Z"
+    generation: 3
+    labels:
+      app: store-backend
+      team: backend
+    name: backend
+    namespace: storedog
+    resourceVersion: "12768"
+    uid: 3b4b34a2-a91a-4548-89f2-f1b928aee809
+  spec:
+    progressDeadlineSeconds: 600
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: store-backend
+    strategy:
+      rollingUpdate:
+        maxSurge: 25%
+        maxUnavailable: 25%
+      type: RollingUpdate
+    template:
+      metadata:
+        annotations:
+          kubectl.kubernetes.io/restartedAt: "2026-12-21T15:52:53+01:00"
+          resource.opentelemetry.io/datadog.log.source: ruby
+          resource.opentelemetry.io/deployment.environment.name: storedog-upstream
+          resource.opentelemetry.io/service.name: store-backend
+          resource.opentelemetry.io/service.version: 1.0.0
+        labels:
+          admission.datadoghq.com/enabled: "false"
+          app: store-backend
+          team: backend
+      spec:
+        containers:
+        - env:
+          - name: OTEL_EXPORTER_OTLP_ENDPOINT
+            value: http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318
+          - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
+            value: delta
+          - name: OTEL_SEMCONV_STABILITY_OPT_IN
+            value: http,database,rpc,messaging
+          - name: OTEL_PROPAGATORS
+            value: tracecontext,baggage
+          - name: OTEL_SERVICE_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
+          - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
+          - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
+          - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME
+            value: backend
+          - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.name
+          - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.uid
+          - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: spec.nodeName
+          - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.namespace
+          - name: OTEL_RESOURCE_ATTRIBUTES
+            value: deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION)
+          - name: OTEL_LOGS_EXPORTER
+            value: none
+          - name: REDIS_URL
+            valueFrom:
+              configMapKeyRef:
+                key: REDIS_URL
+                name: storedog-config
+          - name: DB_HOST
+            valueFrom:
+              configMapKeyRef:
+                key: DB_HOST
+                name: storedog-config
+          - name: DB_PORT
+            valueFrom:
+              configMapKeyRef:
+                key: DB_PORT
+                name: storedog-config
+          - name: POSTGRES_USER
+            valueFrom:
+              configMapKeyRef:
+                key: POSTGRES_USER
+                name: storedog-config
+          - name: POSTGRES_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                key: POSTGRES_PASSWORD
+                name: storedog-secrets
+          - name: RAILS_ENV
+            valueFrom:
+              configMapKeyRef:
+                key: RAILS_ENV
+                name: storedog-config
+          - name: DB_POOL
+            valueFrom:
+              configMapKeyRef:
+                key: DB_POOL
+                name: storedog-config
+          - name: MAX_THREADS
+            valueFrom:
+              configMapKeyRef:
+                key: MAX_THREADS
+                name: storedog-config
+          image: storedog-local/backend:otel
+          imagePullPolicy: IfNotPresent
+          name: backend
+          ports:
+          - containerPort: 4000
+            protocol: TCP
+          resources:
+            limits:
+              cpu: 500m
+              memory: 1Gi
+            requests:
+              cpu: 250m
+              memory: 512Mi
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+        dnsPolicy: ClusterFirst
+        initContainers:
+        - command:
+          - sh
+          - -c
+          - until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done;
+          image: busybox:1.37.0
+          imagePullPolicy: IfNotPresent
+          name: wait-for-db
+          resources: {}
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+  status:
+    availableReplicas: 1
+    conditions:
+    - lastTransitionTime: "2026-12-21T14:25:13Z"
+      lastUpdateTime: "2026-12-21T14:25:13Z"
+      message: Deployment has minimum availability.
+      reason: MinimumReplicasAvailable
+      status: "True"
+      type: Available
+    - lastTransitionTime: "2026-12-21T14:24:57Z"
+      lastUpdateTime: "2026-12-21T14:52:55Z"
+      message: ReplicaSet "backend-564d7f76b4" has successfully progressed.
+      reason: NewReplicaSetAvailable
+      status: "True"
+      type: Progressing
+    observedGeneration: 3
+    readyReplicas: 1
+    replicas: 1
+    terminatingReplicas: 0
+    updatedReplicas: 1
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    annotations:
+      deployment.kubernetes.io/revision: "2"
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{},"labels":{"app":"store-discounts","team":"discounts"},"name":"discounts","namespace":"storedog"},"spec":{"replicas":1,"selector":{"matchLabels":{"app":"store-discounts"}},"template":{"metadata":{"annotations":{"instrumentation.opentelemetry.io/inject-python":"opentelemetry-operator-system/opentelemetry-kube-stack","resource.opentelemetry.io/datadog.log.source":"python","resource.opentelemetry.io/deployment.environment.name":"storedog-upstream","resource.opentelemetry.io/service.name":"store-discounts","resource.opentelemetry.io/service.version":"1.0.0"},"labels":{"admission.datadoghq.com/enabled":"false","app":"store-discounts","team":"discounts"}},"spec":{"containers":[{"env":[{"name":"OTEL_LOGS_EXPORTER","value":"none"},{"name":"OTEL_PYTHON_LOG_CORRELATION","value":"true"},{"name":"POSTGRES_PASSWORD","valueFrom":{"secretKeyRef":{"key":"POSTGRES_PASSWORD","name":"storedog-secrets"}}},{"name":"POSTGRES_USER","valueFrom":{"configMapKeyRef":{"key":"POSTGRES_USER","name":"storedog-config"}}},{"name":"POSTGRES_HOST","valueFrom":{"configMapKeyRef":{"key":"DB_HOST","name":"storedog-config"}}}],"image":"storedog-local/discounts:otel","name":"discounts","ports":[{"containerPort":2814}],"resources":{"limits":{"cpu":"200m","memory":"256Mi"},"requests":{"cpu":"100m","memory":"128Mi"}}}],"initContainers":[{"command":["sh","-c","until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done;"],"image":"busybox:1.37.0","name":"wait-for-db"}]}}}}
+    creationTimestamp: "2026-12-21T14:24:57Z"
+    generation: 2
+    labels:
+      app: store-discounts
+      team: discounts
+    name: discounts
+    namespace: storedog
+    resourceVersion: "11994"
+    uid: 8ca965d2-3634-493c-b80d-5dae9184104a
+  spec:
+    progressDeadlineSeconds: 600
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: store-discounts
+    strategy:
+      rollingUpdate:
+        maxSurge: 25%
+        maxUnavailable: 25%
+      type: RollingUpdate
+    template:
+      metadata:
+        annotations:
+          instrumentation.opentelemetry.io/inject-python: opentelemetry-operator-system/opentelemetry-kube-stack
+          resource.opentelemetry.io/datadog.log.source: python
+          resource.opentelemetry.io/deployment.environment.name: storedog-upstream
+          resource.opentelemetry.io/service.name: store-discounts
+          resource.opentelemetry.io/service.version: 1.0.0
+        labels:
+          admission.datadoghq.com/enabled: "false"
+          app: store-discounts
+          team: discounts
+      spec:
+        containers:
+        - env:
+          - name: OTEL_LOGS_EXPORTER
+            value: none
+          - name: OTEL_PYTHON_LOG_CORRELATION
+            value: "true"
+          - name: POSTGRES_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                key: POSTGRES_PASSWORD
+                name: storedog-secrets
+          - name: POSTGRES_USER
+            valueFrom:
+              configMapKeyRef:
+                key: POSTGRES_USER
+                name: storedog-config
+          - name: POSTGRES_HOST
+            valueFrom:
+              configMapKeyRef:
+                key: DB_HOST
+                name: storedog-config
+          image: storedog-local/discounts:otel
+          imagePullPolicy: IfNotPresent
+          name: discounts
+          ports:
+          - containerPort: 2814
+            protocol: TCP
+          resources:
+            limits:
+              cpu: 200m
+              memory: 256Mi
+            requests:
+              cpu: 100m
+              memory: 128Mi
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+        dnsPolicy: ClusterFirst
+        initContainers:
+        - command:
+          - sh
+          - -c
+          - until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done;
+          image: busybox:1.37.0
+          imagePullPolicy: IfNotPresent
+          name: wait-for-db
+          resources: {}
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+  status:
+    availableReplicas: 1
+    conditions:
+    - lastTransitionTime: "2026-12-21T14:25:14Z"
+      lastUpdateTime: "2026-12-21T14:25:14Z"
+      message: Deployment has minimum availability.
+      reason: MinimumReplicasAvailable
+      status: "True"
+      type: Available
+    - lastTransitionTime: "2026-12-21T14:24:57Z"
+      lastUpdateTime: "2026-12-21T14:47:30Z"
+      message: ReplicaSet "discounts-6ddbd5f8f4" has successfully progressed.
+      reason: NewReplicaSetAvailable
+      status: "True"
+      type: Progressing
+    observedGeneration: 2
+    readyReplicas: 1
+    replicas: 1
+    terminatingReplicas: 0
+    updatedReplicas: 1
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    annotations:
+      deployment.kubernetes.io/revision: "5"
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{},"labels":{"app":"store-frontend-api","team":"frontend"},"name":"frontend","namespace":"storedog"},"spec":{"replicas":1,"selector":{"matchLabels":{"app":"store-frontend-api"}},"template":{"metadata":{"annotations":{"instrumentation.opentelemetry.io/inject-nodejs":"opentelemetry-operator-system/opentelemetry-kube-stack","resource.opentelemetry.io/datadog.log.source":"nodejs","resource.opentelemetry.io/deployment.environment.name":"storedog-upstream","resource.opentelemetry.io/service.name":"store-frontend-api","resource.opentelemetry.io/service.version":"1.0.0"},"labels":{"admission.datadoghq.com/enabled":"false","app":"store-frontend-api","team":"frontend"}},"spec":{"containers":[{"command":["sh","-c","NODE_OPTIONS= npx next build \u0026\u0026 NODE_OPTIONS=\"$(NODE_OPTIONS) --require next-logger\" exec npx next start"],"env":[{"name":"OTEL_LOGS_EXPORTER","value":"none"},{"name":"NEXT_PUBLIC_ADS_ROUTE","valueFrom":{"configMapKeyRef":{"key":"NEXT_PUBLIC_ADS_ROUTE","name":"storedog-config"}}},{"name":"NEXT_PUBLIC_DISCOUNTS_ROUTE","valueFrom":{"configMapKeyRef":{"key":"NEXT_PUBLIC_DISCOUNTS_ROUTE","name":"storedog-config"}}},{"name":"NEXT_PUBLIC_DBM_ROUTE","valueFrom":{"configMapKeyRef":{"key":"NEXT_PUBLIC_DBM_ROUTE","name":"storedog-config"}}},{"name":"NEXT_PUBLIC_FRONTEND_API_ROUTE","valueFrom":{"configMapKeyRef":{"key":"NEXT_PUBLIC_FRONTEND_API_ROUTE","name":"storedog-config"}}},{"name":"NEXT_PUBLIC_SPREE_API_HOST","valueFrom":{"configMapKeyRef":{"key":"NEXT_PUBLIC_SPREE_API_HOST","name":"storedog-config"}}},{"name":"NEXT_PUBLIC_SPREE_CLIENT_HOST","valueFrom":{"configMapKeyRef":{"key":"NEXT_PUBLIC_SPREE_CLIENT_HOST","name":"storedog-config"}}},{"name":"NEXT_PUBLIC_SPREE_IMAGE_HOST","valueFrom":{"configMapKeyRef":{"key":"NEXT_PUBLIC_SPREE_IMAGE_HOST","name":"storedog-config"}}},{"name":"NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN","valueFrom":{"configMapKeyRef":{"key":"NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN","name":"storedog-config"}}},{"name":"NEXT_PUBLIC_DD_VERSION_FRONTEND","valueFrom":{"configMapKeyRef":{"key":"NEXT_PUBLIC_DD_VERSION_FRONTEND","name":"storedog-config"}}},{"name":"NEXT_PUBLIC_DD_ENV","valueFrom":{"configMapKeyRef":{"key":"DD_ENV","name":"storedog-config"}}},{"name":"NEXT_PUBLIC_DD_APPLICATION_ID","valueFrom":{"secretKeyRef":{"key":"dd_application_id","name":"datadog-secret"}}},{"name":"NEXT_PUBLIC_DD_CLIENT_TOKEN","valueFrom":{"secretKeyRef":{"key":"dd_client_token","name":"datadog-secret"}}}],"image":"storedog-local/frontend:otel","livenessProbe":{"failureThreshold":5,"httpGet":{"path":"/","port":3000},"initialDelaySeconds":40,"periodSeconds":30},"name":"frontend","ports":[{"containerPort":3000}],"readinessProbe":{"httpGet":{"path":"/","port":3000},"initialDelaySeconds":30,"periodSeconds":20,"timeoutSeconds":5},"resources":{"limits":{"memory":"2Gi"},"requests":{"cpu":"100m","memory":"256Mi"}},"volumeMounts":[{"mountPath":"/app/featureFlags.config.json","name":"feature-flags-config","subPath":"featureFlags.config.json"}]}],"initContainers":[{"command":["sh","-c","until nc -z backend 4000; do echo waiting for backend; sleep 2; done;"],"image":"busybox:1.37.0","name":"wait-for-backend"}],"volumes":[{"configMap":{"name":"feature-flags-config"},"name":"feature-flags-config"}]}}}}
+    creationTimestamp: "2026-12-21T14:24:57Z"
+    generation: 5
+    labels:
+      app: store-frontend-api
+      team: frontend
+    name: frontend
+    namespace: storedog
+    resourceVersion: "12636"
+    uid: 8fff1775-5b57-44f9-81e1-3dca60ed62cc
+  spec:
+    progressDeadlineSeconds: 600
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: store-frontend-api
+    strategy:
+      rollingUpdate:
+        maxSurge: 25%
+        maxUnavailable: 25%
+      type: RollingUpdate
+    template:
+      metadata:
+        annotations:
+          instrumentation.opentelemetry.io/inject-nodejs: opentelemetry-operator-system/opentelemetry-kube-stack
+          resource.opentelemetry.io/datadog.log.source: nodejs
+          resource.opentelemetry.io/deployment.environment.name: storedog-upstream
+          resource.opentelemetry.io/service.name: store-frontend-api
+          resource.opentelemetry.io/service.version: 1.0.0
+        labels:
+          admission.datadoghq.com/enabled: "false"
+          app: store-frontend-api
+          team: frontend
+      spec:
+        containers:
+        - command:
+          - sh
+          - -c
+          - NODE_OPTIONS= npx next build && NODE_OPTIONS="$(NODE_OPTIONS) --require
+            next-logger" exec npx next start
+          env:
+          - name: OTEL_LOGS_EXPORTER
+            value: none
+          - name: NEXT_PUBLIC_ADS_ROUTE
+            valueFrom:
+              configMapKeyRef:
+                key: NEXT_PUBLIC_ADS_ROUTE
+                name: storedog-config
+          - name: NEXT_PUBLIC_DISCOUNTS_ROUTE
+            valueFrom:
+              configMapKeyRef:
+                key: NEXT_PUBLIC_DISCOUNTS_ROUTE
+                name: storedog-config
+          - name: NEXT_PUBLIC_DBM_ROUTE
+            valueFrom:
+              configMapKeyRef:
+                key: NEXT_PUBLIC_DBM_ROUTE
+                name: storedog-config
+          - name: NEXT_PUBLIC_FRONTEND_API_ROUTE
+            valueFrom:
+              configMapKeyRef:
+                key: NEXT_PUBLIC_FRONTEND_API_ROUTE
+                name: storedog-config
+          - name: NEXT_PUBLIC_SPREE_API_HOST
+            valueFrom:
+              configMapKeyRef:
+                key: NEXT_PUBLIC_SPREE_API_HOST
+                name: storedog-config
+          - name: NEXT_PUBLIC_SPREE_CLIENT_HOST
+            valueFrom:
+              configMapKeyRef:
+                key: NEXT_PUBLIC_SPREE_CLIENT_HOST
+                name: storedog-config
+          - name: NEXT_PUBLIC_SPREE_IMAGE_HOST
+            valueFrom:
+              configMapKeyRef:
+                key: NEXT_PUBLIC_SPREE_IMAGE_HOST
+                name: storedog-config
+          - name: NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN
+            valueFrom:
+              configMapKeyRef:
+                key: NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN
+                name: storedog-config
+          - name: NEXT_PUBLIC_DD_VERSION_FRONTEND
+            valueFrom:
+              configMapKeyRef:
+                key: NEXT_PUBLIC_DD_VERSION_FRONTEND
+                name: storedog-config
+          - name: NEXT_PUBLIC_DD_ENV
+            valueFrom:
+              configMapKeyRef:
+                key: DD_ENV
+                name: storedog-config
+          - name: NEXT_PUBLIC_DD_APPLICATION_ID
+            valueFrom:
+              secretKeyRef:
+                key: dd_application_id
+                name: datadog-secret
+          - name: NEXT_PUBLIC_DD_CLIENT_TOKEN
+            valueFrom:
+              secretKeyRef:
+                key: dd_client_token
+                name: datadog-secret
+          image: storedog-local/frontend:otel
+          imagePullPolicy: IfNotPresent
+          livenessProbe:
+            failureThreshold: 5
+            httpGet:
+              path: /
+              port: 3000
+              scheme: HTTP
+            initialDelaySeconds: 900
+            periodSeconds: 150
+            successThreshold: 1
+            timeoutSeconds: 120
+          name: frontend
+          ports:
+          - containerPort: 3000
+            protocol: TCP
+          readinessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /
+              port: 3000
+              scheme: HTTP
+            initialDelaySeconds: 30
+            periodSeconds: 150
+            successThreshold: 1
+            timeoutSeconds: 120
+          resources:
+            limits:
+              memory: 2Gi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+          - mountPath: /app/featureFlags.config.json
+            name: feature-flags-config
+            subPath: featureFlags.config.json
+        dnsPolicy: ClusterFirst
+        initContainers:
+        - command:
+          - sh
+          - -c
+          - until nc -z backend 4000; do echo waiting for backend; sleep 2; done;
+          image: busybox:1.37.0
+          imagePullPolicy: IfNotPresent
+          name: wait-for-backend
+          resources: {}
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+        volumes:
+        - configMap:
+            defaultMode: 420
+            name: feature-flags-config
+          name: feature-flags-config
+  status:
+    availableReplicas: 1
+    conditions:
+    - lastTransitionTime: "2026-12-21T14:52:09Z"
+      lastUpdateTime: "2026-12-21T14:52:09Z"
+      message: Deployment has minimum availability.
+      reason: MinimumReplicasAvailable
+      status: "True"
+      type: Available
+    - lastTransitionTime: "2026-12-21T14:37:42Z"
+      lastUpdateTime: "2026-12-21T14:52:09Z"
+      message: ReplicaSet "frontend-7dd4c8cfcf" has successfully progressed.
+      reason: NewReplicaSetAvailable
+      status: "True"
+      type: Progressing
+    observedGeneration: 5
+    readyReplicas: 1
+    replicas: 1
+    terminatingReplicas: 0
+    updatedReplicas: 1
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    annotations:
+      deployment.kubernetes.io/revision: "5"
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{},"labels":{"app":"service-proxy","team":"edge"},"name":"service-proxy","namespace":"storedog"},"spec":{"replicas":1,"selector":{"matchLabels":{"app":"service-proxy"}},"template":{"metadata":{"annotations":{"resource.opentelemetry.io/datadog.log.source":"nginx","resource.opentelemetry.io/deployment.environment.name":"storedog-upstream","resource.opentelemetry.io/service.name":"service-proxy","resource.opentelemetry.io/service.version":"1.28.0"},"labels":{"admission.datadoghq.com/enabled":"false","app":"service-proxy","team":"edge"}},"spec":{"containers":[{"env":[{"name":"OTEL_SERVICE_NAME","valueFrom":{"fieldRef":{"fieldPath":"metadata.annotations['resource.opentelemetry.io/service.name']"}}},{"name":"OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME","valueFrom":{"fieldRef":{"fieldPath":"metadata.annotations['resource.opentelemetry.io/deployment.environment.name']"}}},{"name":"OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION","valueFrom":{"fieldRef":{"fieldPath":"metadata.annotations['resource.opentelemetry.io/service.version']"}}},{"name":"OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME","value":"service-proxy"},{"name":"OTEL_RESOURCE_ATTRIBUTES_POD_NAME","valueFrom":{"fieldRef":{"fieldPath":"metadata.name"}}},{"name":"OTEL_RESOURCE_ATTRIBUTES_POD_UID","valueFrom":{"fieldRef":{"fieldPath":"metadata.uid"}}},{"name":"OTEL_RESOURCE_ATTRIBUTES_NODE_NAME","valueFrom":{"fieldRef":{"fieldPath":"spec.nodeName"}}},{"name":"OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE","valueFrom":{"fieldRef":{"fieldPath":"metadata.namespace"}}},{"name":"OTEL_RESOURCE_ATTRIBUTES","value":"deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION)"},{"name":"NGINX_OTEL_EXPORTER_ENDPOINT","value":"opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4317"},{"name":"NGINX_RESOLVER","value":"kube-dns.kube-system.svc.cluster.local"},{"name":"ENABLE_SSL","value":"false"}],"image":"storedog-local/nginx:otel","name":"service-proxy","ports":[{"containerPort":80},{"containerPort":443}],"resources":{"limits":{"cpu":"200m","memory":"256Mi"},"requests":{"cpu":"100m","memory":"128Mi"}}}],"dnsPolicy":"ClusterFirstWithHostNet","hostNetwork":true}}}}
+    creationTimestamp: "2026-12-21T14:24:58Z"
+    generation: 5
+    labels:
+      app: service-proxy
+      team: edge
+    name: service-proxy
+    namespace: storedog
+    resourceVersion: "13122"
+    uid: a573e36e-ec06-4312-a3a3-791e3cca5a49
+  spec:
+    progressDeadlineSeconds: 600
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: service-proxy
+    strategy:
+      rollingUpdate:
+        maxSurge: 25%
+        maxUnavailable: 25%
+      type: RollingUpdate
+    template:
+      metadata:
+        annotations:
+          kubectl.kubernetes.io/restartedAt: "2026-12-21T15:56:10+01:00"
+          resource.opentelemetry.io/datadog.log.source: nginx
+          resource.opentelemetry.io/deployment.environment.name: storedog-upstream
+          resource.opentelemetry.io/service.name: service-proxy
+          resource.opentelemetry.io/service.version: 1.28.0
+        labels:
+          admission.datadoghq.com/enabled: "false"
+          app: service-proxy
+          team: edge
+      spec:
+        containers:
+        - env:
+          - name: OTEL_SERVICE_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
+          - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
+          - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
+          - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME
+            value: service-proxy
+          - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.name
+          - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.uid
+          - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: spec.nodeName
+          - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.namespace
+          - name: OTEL_RESOURCE_ATTRIBUTES
+            value: deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION)
+          - name: NGINX_OTEL_EXPORTER_ENDPOINT
+            value: opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4317
+          - name: NGINX_RESOLVER
+            value: kube-dns.kube-system.svc.cluster.local
+          - name: ENABLE_SSL
+            value: "false"
+          image: storedog-local/nginx:otel
+          imagePullPolicy: IfNotPresent
+          name: service-proxy
+          ports:
+          - containerPort: 80
+            protocol: TCP
+          - containerPort: 443
+            protocol: TCP
+          resources:
+            limits:
+              cpu: 200m
+              memory: 256Mi
+            requests:
+              cpu: 100m
+              memory: 128Mi
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+        dnsPolicy: ClusterFirstWithHostNet
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+  status:
+    availableReplicas: 1
+    conditions:
+    - lastTransitionTime: "2026-12-21T14:25:08Z"
+      lastUpdateTime: "2026-12-21T14:25:08Z"
+      message: Deployment has minimum availability.
+      reason: MinimumReplicasAvailable
+      status: "True"
+      type: Available
+    - lastTransitionTime: "2026-12-21T14:24:58Z"
+      lastUpdateTime: "2026-12-21T14:56:10Z"
+      message: ReplicaSet "service-proxy-7f57bd5856" has successfully progressed.
+      reason: NewReplicaSetAvailable
+      status: "True"
+      type: Progressing
+    observedGeneration: 5
+    readyReplicas: 1
+    replicas: 1
+    terminatingReplicas: 0
+    updatedReplicas: 1
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    annotations:
+      deployment.kubernetes.io/revision: "3"
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{},"labels":{"app":"store-worker","team":"backend"},"name":"worker","namespace":"storedog"},"spec":{"replicas":1,"selector":{"matchLabels":{"app":"store-worker"}},"template":{"metadata":{"annotations":{"resource.opentelemetry.io/datadog.log.source":"ruby","resource.opentelemetry.io/deployment.environment.name":"storedog-upstream","resource.opentelemetry.io/service.name":"store-worker","resource.opentelemetry.io/service.version":"1.0.0"},"labels":{"admission.datadoghq.com/enabled":"false","app":"store-worker","team":"backend"}},"spec":{"containers":[{"command":["bundle","exec","sidekiq","-C","config/sidekiq.yml"],"env":[{"name":"OTEL_EXPORTER_OTLP_ENDPOINT","value":"http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318"},{"name":"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE","value":"delta"},{"name":"OTEL_SEMCONV_STABILITY_OPT_IN","value":"http,database,rpc,messaging"},{"name":"OTEL_PROPAGATORS","value":"tracecontext,baggage"},{"name":"OTEL_SERVICE_NAME","valueFrom":{"fieldRef":{"fieldPath":"metadata.annotations['resource.opentelemetry.io/service.name']"}}},{"name":"OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME","valueFrom":{"fieldRef":{"fieldPath":"metadata.annotations['resource.opentelemetry.io/deployment.environment.name']"}}},{"name":"OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION","valueFrom":{"fieldRef":{"fieldPath":"metadata.annotations['resource.opentelemetry.io/service.version']"}}},{"name":"OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME","value":"worker"},{"name":"OTEL_RESOURCE_ATTRIBUTES_POD_NAME","valueFrom":{"fieldRef":{"fieldPath":"metadata.name"}}},{"name":"OTEL_RESOURCE_ATTRIBUTES_POD_UID","valueFrom":{"fieldRef":{"fieldPath":"metadata.uid"}}},{"name":"OTEL_RESOURCE_ATTRIBUTES_NODE_NAME","valueFrom":{"fieldRef":{"fieldPath":"spec.nodeName"}}},{"name":"OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE","valueFrom":{"fieldRef":{"fieldPath":"metadata.namespace"}}},{"name":"OTEL_RESOURCE_ATTRIBUTES","value":"deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION)"},{"name":"OTEL_LOGS_EXPORTER","value":"none"},{"name":"WORKER","value":"true"},{"name":"REDIS_URL","valueFrom":{"configMapKeyRef":{"key":"REDIS_URL","name":"storedog-config"}}},{"name":"DB_HOST","valueFrom":{"configMapKeyRef":{"key":"DB_HOST","name":"storedog-config"}}},{"name":"DB_PORT","valueFrom":{"configMapKeyRef":{"key":"DB_PORT","name":"storedog-config"}}},{"name":"POSTGRES_USER","valueFrom":{"configMapKeyRef":{"key":"POSTGRES_USER","name":"storedog-config"}}},{"name":"POSTGRES_PASSWORD","valueFrom":{"secretKeyRef":{"key":"POSTGRES_PASSWORD","name":"storedog-secrets"}}},{"name":"DB_POOL","valueFrom":{"configMapKeyRef":{"key":"DB_POOL","name":"storedog-config"}}},{"name":"MAX_THREADS","valueFrom":{"configMapKeyRef":{"key":"MAX_THREADS","name":"storedog-config"}}}],"image":"storedog-local/backend:otel","name":"worker","resources":{"limits":{"cpu":"1000m","memory":"2Gi"},"requests":{"cpu":"250m","memory":"512Mi"}}}],"initContainers":[{"command":["sh","-c","until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done;"],"image":"busybox:1.37.0","name":"wait-for-db"}]}}}}
+    creationTimestamp: "2026-12-21T14:24:58Z"
+    generation: 3
+    labels:
+      app: store-worker
+      team: backend
+    name: worker
+    namespace: storedog
+    resourceVersion: "12772"
+    uid: 444bd1ac-e841-4c76-9890-fd0937a96bed
+  spec:
+    progressDeadlineSeconds: 600
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: store-worker
+    strategy:
+      rollingUpdate:
+        maxSurge: 25%
+        maxUnavailable: 25%
+      type: RollingUpdate
+    template:
+      metadata:
+        annotations:
+          kubectl.kubernetes.io/restartedAt: "2026-12-21T15:52:53+01:00"
+          resource.opentelemetry.io/datadog.log.source: ruby
+          resource.opentelemetry.io/deployment.environment.name: storedog-upstream
+          resource.opentelemetry.io/service.name: store-worker
+          resource.opentelemetry.io/service.version: 1.0.0
+        labels:
+          admission.datadoghq.com/enabled: "false"
+          app: store-worker
+          team: backend
+      spec:
+        containers:
+        - command:
+          - bundle
+          - exec
+          - sidekiq
+          - -C
+          - config/sidekiq.yml
+          env:
+          - name: OTEL_EXPORTER_OTLP_ENDPOINT
+            value: http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318
+          - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
+            value: delta
+          - name: OTEL_SEMCONV_STABILITY_OPT_IN
+            value: http,database,rpc,messaging
+          - name: OTEL_PROPAGATORS
+            value: tracecontext,baggage
+          - name: OTEL_SERVICE_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
+          - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
+          - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
+          - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME
+            value: worker
+          - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.name
+          - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.uid
+          - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: spec.nodeName
+          - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.namespace
+          - name: OTEL_RESOURCE_ATTRIBUTES
+            value: deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION)
+          - name: OTEL_LOGS_EXPORTER
+            value: none
+          - name: WORKER
+            value: "true"
+          - name: REDIS_URL
+            valueFrom:
+              configMapKeyRef:
+                key: REDIS_URL
+                name: storedog-config
+          - name: DB_HOST
+            valueFrom:
+              configMapKeyRef:
+                key: DB_HOST
+                name: storedog-config
+          - name: DB_PORT
+            valueFrom:
+              configMapKeyRef:
+                key: DB_PORT
+                name: storedog-config
+          - name: POSTGRES_USER
+            valueFrom:
+              configMapKeyRef:
+                key: POSTGRES_USER
+                name: storedog-config
+          - name: POSTGRES_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                key: POSTGRES_PASSWORD
+                name: storedog-secrets
+          - name: DB_POOL
+            valueFrom:
+              configMapKeyRef:
+                key: DB_POOL
+                name: storedog-config
+          - name: MAX_THREADS
+            valueFrom:
+              configMapKeyRef:
+                key: MAX_THREADS
+                name: storedog-config
+          image: storedog-local/backend:otel
+          imagePullPolicy: IfNotPresent
+          name: worker
+          resources:
+            limits:
+              cpu: "1"
+              memory: 2Gi
+            requests:
+              cpu: 250m
+              memory: 512Mi
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+        dnsPolicy: ClusterFirst
+        initContainers:
+        - command:
+          - sh
+          - -c
+          - until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done;
+          image: busybox:1.37.0
+          imagePullPolicy: IfNotPresent
+          name: wait-for-db
+          resources: {}
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+  status:
+    availableReplicas: 1
+    conditions:
+    - lastTransitionTime: "2026-12-21T14:25:12Z"
+      lastUpdateTime: "2026-12-21T14:25:12Z"
+      message: Deployment has minimum availability.
+      reason: MinimumReplicasAvailable
+      status: "True"
+      type: Available
+    - lastTransitionTime: "2026-12-21T14:24:58Z"
+      lastUpdateTime: "2026-12-21T14:52:55Z"
+      message: ReplicaSet "worker-7c9f4cf7db" has successfully progressed.
+      reason: NewReplicaSetAvailable
+      status: "True"
+      type: Progressing
+    observedGeneration: 3
+    readyReplicas: 1
+    replicas: 1
+    terminatingReplicas: 0
+    updatedReplicas: 1
+- apiVersion: apps/v1
+  kind: StatefulSet
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"apps/v1","kind":"StatefulSet","metadata":{"annotations":{},"labels":{"app":"store-db","tags.datadoghq.com/service":"store-db","tags.datadoghq.com/version":"15.0","team":"database"},"name":"postgres","namespace":"storedog"},"spec":{"replicas":1,"selector":{"matchLabels":{"app":"store-db"}},"serviceName":"postgres","template":{"metadata":{"annotations":{"ad.datadoghq.com/postgres.checks":"{\n  \"postgres\": {\n  \"init_config\": {},\n  \"instances\": [{\"host\":\"%%host%%\", \"port\":5432, \"username\":\"datadog\", \"password\":\"datadog\"}]\n  }\n}\n","ad.datadoghq.com/postgres.logs":"[{\"source\": \"postgresql\", \"auto_multi_line_detection\": true}]"},"labels":{"app":"store-db","tags.datadoghq.com/service":"store-db","tags.datadoghq.com/version":"15.0","team":"database"}},"spec":{"containers":[{"env":[{"name":"POSTGRES_USER","valueFrom":{"configMapKeyRef":{"key":"POSTGRES_USER","name":"storedog-config"}}},{"name":"POSTGRES_PASSWORD","valueFrom":{"secretKeyRef":{"key":"POSTGRES_PASSWORD","name":"storedog-secrets"}}}],"image":"storedog-local/postgres:dev","name":"postgres","ports":[{"containerPort":5432,"name":"postgres"}],"volumeMounts":[{"mountPath":"/var/lib/postgresql/data","name":"postgres-data"},{"mountPath":"/var/log/pg_log","name":"postgres-logs"}]}]}},"volumeClaimTemplates":[{"metadata":{"name":"postgres-data"},"spec":{"accessModes":["ReadWriteOnce"],"resources":{"requests":{"storage":"10Gi"}}}},{"metadata":{"name":"postgres-logs"},"spec":{"accessModes":["ReadWriteOnce"],"resources":{"requests":{"storage":"1Gi"}}}}]}}
+    creationTimestamp: "2026-12-21T14:24:58Z"
+    generation: 1
+    labels:
+      app: store-db
+      tags.datadoghq.com/service: store-db
+      tags.datadoghq.com/version: "15.0"
+      team: database
+    name: postgres
+    namespace: storedog
+    resourceVersion: "9970"
+    uid: 7c31daee-c0cf-447a-9c5d-a0cef4680f59
+  spec:
+    persistentVolumeClaimRetentionPolicy:
+      whenDeleted: Retain
+      whenScaled: Retain
+    podManagementPolicy: OrderedReady
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: store-db
+    serviceName: postgres
+    template:
+      metadata:
+        annotations:
+          ad.datadoghq.com/postgres.checks: |
+            {
+              "postgres": {
+              "init_config": {},
+              "instances": [{"host":"%%host%%", "port":5432, "username":"datadog", "password":"datadog"}]
+              }
+            }
+          ad.datadoghq.com/postgres.logs: '[{"source": "postgresql", "auto_multi_line_detection":
+            true}]'
+        labels:
+          app: store-db
+          tags.datadoghq.com/service: store-db
+          tags.datadoghq.com/version: "15.0"
+          team: database
+      spec:
+        containers:
+        - env:
+          - name: POSTGRES_USER
+            valueFrom:
+              configMapKeyRef:
+                key: POSTGRES_USER
+                name: storedog-config
+          - name: POSTGRES_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                key: POSTGRES_PASSWORD
+                name: storedog-secrets
+          image: storedog-local/postgres:dev
+          imagePullPolicy: IfNotPresent
+          name: postgres
+          ports:
+          - containerPort: 5432
+            name: postgres
+            protocol: TCP
+          resources: {}
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+          - mountPath: /var/lib/postgresql/data
+            name: postgres-data
+          - mountPath: /var/log/pg_log
+            name: postgres-logs
+        dnsPolicy: ClusterFirst
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+    updateStrategy:
+      rollingUpdate:
+        maxUnavailable: 1
+        partition: 0
+      type: RollingUpdate
+    volumeClaimTemplates:
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: postgres-data
+      spec:
+        accessModes:
+        - ReadWriteOnce
+        resources:
+          requests:
+            storage: 10Gi
+        volumeMode: Filesystem
+      status:
+        phase: Pending
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: postgres-logs
+      spec:
+        accessModes:
+        - ReadWriteOnce
+        resources:
+          requests:
+            storage: 1Gi
+        volumeMode: Filesystem
+      status:
+        phase: Pending
+  status:
+    availableReplicas: 1
+    collisionCount: 0
+    currentReplicas: 1
+    currentRevision: postgres-7fbc6d7fc8
+    observedGeneration: 1
+    readyReplicas: 1
+    replicas: 1
+    updateRevision: postgres-7fbc6d7fc8
+    updatedReplicas: 1
+- apiVersion: apps/v1
+  kind: StatefulSet
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"apps/v1","kind":"StatefulSet","metadata":{"annotations":{},"labels":{"app":"redis","tags.datadoghq.com/service":"redis","tags.datadoghq.com/version":"6.2","team":"database"},"name":"redis","namespace":"storedog"},"spec":{"replicas":1,"selector":{"matchLabels":{"app":"redis"}},"serviceName":"redis","template":{"metadata":{"annotations":{"ad.datadoghq.com/redis.checks":"{\n  \"redisdb\": {\n  \"init_config\": {},\n  \"instances\": [{\"host\":\"%%host%%\", \"port\":6379}]\n  }\n}\n","ad.datadoghq.com/redis.logs":"[{\"source\": \"redis\"}]"},"labels":{"app":"redis","tags.datadoghq.com/service":"redis","tags.datadoghq.com/version":"6.2","team":"database"}},"spec":{"containers":[{"image":"redis:6.2-alpine","name":"redis","ports":[{"containerPort":6379,"name":"redis"}],"volumeMounts":[{"mountPath":"/data","name":"redis-data"}]}]}},"volumeClaimTemplates":[{"metadata":{"name":"redis-data"},"spec":{"accessModes":["ReadWriteOnce"],"resources":{"requests":{"storage":"1Gi"}}}}]}}
+    creationTimestamp: "2026-12-21T14:24:58Z"
+    generation: 1
+    labels:
+      app: redis
+      tags.datadoghq.com/service: redis
+      tags.datadoghq.com/version: "6.2"
+      team: database
+    name: redis
+    namespace: storedog
+    resourceVersion: "9984"
+    uid: 9611ca0c-04c0-4cdd-bb8d-a14976bd9bd1
+  spec:
+    persistentVolumeClaimRetentionPolicy:
+      whenDeleted: Retain
+      whenScaled: Retain
+    podManagementPolicy: OrderedReady
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: redis
+    serviceName: redis
+    template:
+      metadata:
+        annotations:
+          ad.datadoghq.com/redis.checks: |
+            {
+              "redisdb": {
+              "init_config": {},
+              "instances": [{"host":"%%host%%", "port":6379}]
+              }
+            }
+          ad.datadoghq.com/redis.logs: '[{"source": "redis"}]'
+        labels:
+          app: redis
+          tags.datadoghq.com/service: redis
+          tags.datadoghq.com/version: "6.2"
+          team: database
+      spec:
+        containers:
+        - image: redis:6.2-alpine
+          imagePullPolicy: IfNotPresent
+          name: redis
+          ports:
+          - containerPort: 6379
+            name: redis
+            protocol: TCP
+          resources: {}
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+          - mountPath: /data
+            name: redis-data
+        dnsPolicy: ClusterFirst
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+    updateStrategy:
+      rollingUpdate:
+        maxUnavailable: 1
+        partition: 0
+      type: RollingUpdate
+    volumeClaimTemplates:
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: redis-data
+      spec:
+        accessModes:
+        - ReadWriteOnce
+        resources:
+          requests:
+            storage: 1Gi
+        volumeMode: Filesystem
+      status:
+        phase: Pending
+  status:
+    availableReplicas: 1
+    collisionCount: 0
+    currentReplicas: 1
+    currentRevision: redis-946f8584
+    observedGeneration: 1
+    readyReplicas: 1
+    replicas: 1
+    updateRevision: redis-946f8584
+    updatedReplicas: 1
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"Service","metadata":{"annotations":{},"name":"ads","namespace":"storedog"},"spec":{"ports":[{"name":"http","port":3030,"targetPort":3030}],"selector":{"app":"store-ads"}}}
+    creationTimestamp: "2026-12-21T14:24:57Z"
+    name: ads
+    namespace: storedog
+    resourceVersion: "9631"
+    uid: 6208f970-a0a2-45ff-bf7a-597bed5d8d29
+  spec:
+    clusterIP: 10.43.102.156
+    clusterIPs:
+    - 10.43.102.156
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: http
+      port: 3030
+      protocol: TCP
+      targetPort: 3030
+    selector:
+      app: store-ads
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"Service","metadata":{"annotations":{},"name":"backend","namespace":"storedog"},"spec":{"ports":[{"name":"http","port":4000,"targetPort":4000}],"selector":{"app":"store-backend"}}}
+    creationTimestamp: "2026-12-21T14:24:57Z"
+    name: backend
+    namespace: storedog
+    resourceVersion: "9640"
+    uid: 46df1c1c-998a-4b9f-83b9-c0fc1ac60c61
+  spec:
+    clusterIP: 10.43.196.79
+    clusterIPs:
+    - 10.43.196.79
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: http
+      port: 4000
+      protocol: TCP
+      targetPort: 4000
+    selector:
+      app: store-backend
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"Service","metadata":{"annotations":{},"name":"discounts","namespace":"storedog"},"spec":{"ports":[{"name":"http","port":2814,"targetPort":2814}],"selector":{"app":"store-discounts"}}}
+    creationTimestamp: "2026-12-21T14:24:57Z"
+    name: discounts
+    namespace: storedog
+    resourceVersion: "9665"
+    uid: cbbe6be1-cc8f-4f6e-8e57-91595c46999b
+  spec:
+    clusterIP: 10.43.109.95
+    clusterIPs:
+    - 10.43.109.95
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: http
+      port: 2814
+      protocol: TCP
+      targetPort: 2814
+    selector:
+      app: store-discounts
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"Service","metadata":{"annotations":{},"name":"frontend","namespace":"storedog"},"spec":{"ports":[{"name":"http","port":3000,"targetPort":3000}],"selector":{"app":"store-frontend-api"}}}
+    creationTimestamp: "2026-12-21T14:24:57Z"
+    name: frontend
+    namespace: storedog
+    resourceVersion: "9686"
+    uid: 8d7672dc-9c91-4e3b-bb91-c7032633cea2
+  spec:
+    clusterIP: 10.43.195.138
+    clusterIPs:
+    - 10.43.195.138
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: http
+      port: 3000
+      protocol: TCP
+      targetPort: 3000
+    selector:
+      app: store-frontend-api
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"Service","metadata":{"annotations":{},"name":"postgres","namespace":"storedog"},"spec":{"clusterIP":"None","ports":[{"name":"postgres","port":5432}],"selector":{"app":"store-db"}}}
+    creationTimestamp: "2026-12-21T14:24:58Z"
+    name: postgres
+    namespace: storedog
+    resourceVersion: "9736"
+    uid: 09983888-e509-4a68-837d-0f2456eb66bb
+  spec:
+    clusterIP: None
+    clusterIPs:
+    - None
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: postgres
+      port: 5432
+      protocol: TCP
+      targetPort: 5432
+    selector:
+      app: store-db
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"Service","metadata":{"annotations":{},"name":"redis","namespace":"storedog"},"spec":{"clusterIP":"None","ports":[{"name":"redis","port":6379}],"selector":{"app":"redis"}}}
+    creationTimestamp: "2026-12-21T14:24:58Z"
+    name: redis
+    namespace: storedog
+    resourceVersion: "9754"
+    uid: 6aa97bc6-0f04-4e37-9c87-60bf2d82f408
+  spec:
+    clusterIP: None
+    clusterIPs:
+    - None
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: redis
+      port: 6379
+      protocol: TCP
+      targetPort: 6379
+    selector:
+      app: redis
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"Service","metadata":{"annotations":{},"name":"service-proxy","namespace":"storedog"},"spec":{"ports":[{"name":"http","port":80,"targetPort":80},{"name":"https","port":443,"targetPort":443}],"selector":{"app":"service-proxy"},"type":"ClusterIP"}}
+    creationTimestamp: "2026-12-21T14:24:58Z"
+    name: service-proxy
+    namespace: storedog
+    resourceVersion: "9705"
+    uid: 51d39f22-f9aa-4323-b609-9969197ed50e
+  spec:
+    clusterIP: 10.43.126.50
+    clusterIPs:
+    - 10.43.126.50
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: http
+      port: 80
+      protocol: TCP
+      targetPort: 80
+    - name: https
+      port: 443
+      protocol: TCP
+      targetPort: 443
+    selector:
+      app: service-proxy
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  data:
+    featureFlags.config.json: |
+      [
+        {
+          "id": "1",
+          "name": "dbm",
+          "active": false
+        },
+        {
+          "id": "2",
+          "name": "error-tracking",
+          "active": false
+        },
+        {
+          "id": "3",
+          "name": "api-errors",
+          "active": false
+        },
+        {
+          "id": "4",
+          "name": "product-card-frustration",
+          "active": false
+        }
+      ]
+  kind: ConfigMap
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","data":{"featureFlags.config.json":"[\n  {\n    \"id\": \"1\",\n    \"name\": \"dbm\",\n    \"active\": false\n  },\n  {\n    \"id\": \"2\",\n    \"name\": \"error-tracking\",\n    \"active\": false\n  },\n  {\n    \"id\": \"3\",\n    \"name\": \"api-errors\",\n    \"active\": false\n  },\n  {\n    \"id\": \"4\",\n    \"name\": \"product-card-frustration\",\n    \"active\": false\n  }\n]\n"},"kind":"ConfigMap","metadata":{"annotations":{},"labels":{"app":"frontend","environment":"development","managed-by":"storedog","purpose":"feature-flags","tier":"application"},"name":"feature-flags-config","namespace":"storedog"}}
+    creationTimestamp: "2026-12-21T14:24:57Z"
+    labels:
+      app: frontend
+      environment: development
+      managed-by: storedog
+      purpose: feature-flags
+      tier: application
+    name: feature-flags-config
+    namespace: storedog
+    resourceVersion: "9615"
+    uid: 1a2902aa-2e82-4f94-a576-673ac57abb91
+- apiVersion: v1
+  data:
+    ca.crt: |
+      -----BEGIN CERTIFICATE-----
+      MIIBdjCCAR2gAwIBAgIBADAKBggqhkjOPQQDAjAjMSEwHwYDVQQDDBhrM3Mtc2Vy
+      dmVyLWNhQDE3OTc1OTY3NzQwHhcNMjYxMjE4MTEyNjE0WhcNMzYxMjE1MTEyNjE0
+      WjAjMSEwHwYDVQQDDBhrM3Mtc2VydmVyLWNhQDE3OTc1OTY3NzQwWTATBgcqhkjO
+      PQIBBggqhkjOPQMBBwNCAARDzy9hWQltnad8tEy/YQEp8yq18WJMr8Pt/XVzL2Jh
+      jbvpg7jy+TUL7s78TODP927S/I1mh7SC3gRHVK61mSjVo0IwQDAOBgNVHQ8BAf8E
+      BAMCAqQwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQUQIZMii5DGtZHHvzXdDxk
+      jWHDtDMwCgYIKoZIzj0EAwIDRwAwRAIgRnYMjqQwJD8bf7e449vOS/JcHOS0oDGt
+      USAUhJFRN0sCICd3RPIaEunHyATowp0627EI5MuxadJtsqIAyiHPCPkC
+      -----END CERTIFICATE-----
+  kind: ConfigMap
+  metadata:
+    annotations:
+      kubernetes.io/description: Contains a CA bundle that can be used to verify the
+        kube-apiserver when using internal endpoints such as the internal service
+        IP or kubernetes.default.svc. No other usage is guaranteed across distributions
+        of Kubernetes clusters.
+    creationTimestamp: "2026-12-21T14:24:57Z"
+    name: kube-root-ca.crt
+    namespace: storedog
+    resourceVersion: "9613"
+    uid: 59deac81-37e2-472d-b853-fb419bb43eaa
+- apiVersion: v1
+  data:
+    postgresql.conf: |
+      listen_addresses = '*'
+      max_connections = 200
+      shared_buffers = 128MB
+      dynamic_shared_memory_type = posix
+  kind: ConfigMap
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","data":{"postgresql.conf":"listen_addresses = '*'\nmax_connections = 200\nshared_buffers = 128MB\ndynamic_shared_memory_type = posix\n"},"kind":"ConfigMap","metadata":{"annotations":{},"name":"postgres-config","namespace":"storedog"}}
+    creationTimestamp: "2026-12-21T14:24:57Z"
+    name: postgres-config
+    namespace: storedog
+    resourceVersion: "9627"
+    uid: d93dcea3-d0f8-43c5-bfec-c58ee5cf3694
+- apiVersion: v1
+  data:
+    start-services.sh: |
+      #!/bin/sh
+
+      # Start cron as root
+      crond -f &
+
+      # Ensure data directory has correct permissions
+      chown -R postgres:postgres /var/lib/postgresql/data
+      chmod -R 0700 /var/lib/postgresql/data
+
+      # Switch to the postgres user and start PostgreSQL using the original entrypoint
+      exec su-exec postgres docker-entrypoint.sh "$@"
+  kind: ConfigMap
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","data":{"start-services.sh":"#!/bin/sh\n\n# Start cron as root\ncrond -f \u0026\n\n# Ensure data directory has correct permissions\nchown -R postgres:postgres /var/lib/postgresql/data\nchmod -R 0700 /var/lib/postgresql/data\n\n# Switch to the postgres user and start PostgreSQL using the original entrypoint\nexec su-exec postgres docker-entrypoint.sh \"$@\"\n"},"kind":"ConfigMap","metadata":{"annotations":{},"name":"postgres-scripts","namespace":"storedog"}}
+    creationTimestamp: "2026-12-21T14:24:57Z"
+    name: postgres-scripts
+    namespace: storedog
+    resourceVersion: "9628"
+    uid: 3055e5e2-a983-4a65-9a73-74bd60b7632e
+- apiVersion: v1
+  data:
+    DB_HOST: postgres
+    DB_POOL: "25"
+    DB_PORT: "5432"
+    DD_ENV: storedog-upstream
+    MAX_THREADS: "5"
+    NEXT_PUBLIC_ADS_ROUTE: /services/ads
+    NEXT_PUBLIC_DBM_ROUTE: /services/dbm
+    NEXT_PUBLIC_DD_VERSION_FRONTEND: 1.0.0
+    NEXT_PUBLIC_DISCOUNTS_ROUTE: /services/discounts
+    NEXT_PUBLIC_FRONTEND_API_ROUTE: http://service-proxy:80
+    NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN: service-proxy
+    NEXT_PUBLIC_SPREE_API_HOST: http://service-proxy/services/backend
+    NEXT_PUBLIC_SPREE_CLIENT_HOST: /services/backend
+    NEXT_PUBLIC_SPREE_IMAGE_HOST: /services/backend
+    POSTGRES_USER: postgres
+    RAILS_ENV: production
+    REDIS_URL: redis://redis:6379/0
+  kind: ConfigMap
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","data":{"DB_HOST":"postgres","DB_POOL":"25","DB_PORT":"5432","DD_ENV":"storedog-upstream","MAX_THREADS":"5","NEXT_PUBLIC_ADS_ROUTE":"/services/ads","NEXT_PUBLIC_DBM_ROUTE":"/services/dbm","NEXT_PUBLIC_DD_VERSION_FRONTEND":"1.0.0","NEXT_PUBLIC_DISCOUNTS_ROUTE":"/services/discounts","NEXT_PUBLIC_FRONTEND_API_ROUTE":"http://service-proxy:80","NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN":"service-proxy","NEXT_PUBLIC_SPREE_API_HOST":"http://service-proxy/services/backend","NEXT_PUBLIC_SPREE_CLIENT_HOST":"/services/backend","NEXT_PUBLIC_SPREE_IMAGE_HOST":"/services/backend","POSTGRES_USER":"postgres","RAILS_ENV":"production","REDIS_URL":"redis://redis:6379/0"},"kind":"ConfigMap","metadata":{"annotations":{},"name":"storedog-config","namespace":"storedog"}}
+    creationTimestamp: "2026-12-21T14:24:57Z"
+    name: storedog-config
+    namespace: storedog
+    resourceVersion: "9629"
+    uid: edbd6f66-8e6f-4fdc-a8cc-08fe68942856
+kind: List
+metadata:
+  resourceVersion: ""
