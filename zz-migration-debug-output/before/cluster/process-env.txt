@@ -1,0 +1,65 @@
+## ads
+java -javaagent:/usr/app/dd-java-agent.jar -jar store-ads.jar 
+DD_ENV=storedog-upstream
+DD_GIT_COMMIT_SHA=
+DD_GIT_REPOSITORY_URL=
+DD_PROFILING_ALLOCATION_ENABLED=true
+DD_PROFILING_ENABLED=true
+DD_PROFILING_TIMELINE_ENABLED=true
+DD_RUNTIME_METRICS_ENABLED=true
+DD_SERVICE=store-ads
+DD_VERSION=1.0.0
+## discounts
+Defaulted container "discounts" out of: discounts, wait-for-db (init)
+/usr/bin/dumb-init -- sh -c ddtrace-run flask run --port=2814 --host=0.0.0.0 
+DD_ENV=storedog-upstream
+DD_GIT_COMMIT_SHA=
+DD_GIT_REPOSITORY_URL=
+DD_PROFILING_ALLOCATION_ENABLED=true
+DD_PROFILING_ENABLED=true
+DD_PROFILING_TIMELINE_ENABLED=true
+DD_RUNTIME_METRICS_ENABLED=true
+DD_SERVICE=store-discounts
+DD_VERSION=1.0.0
+## frontend
+Defaulted container "frontend" out of: frontend, wait-for-backend (init)
+npm run prod                     
+DD_ENV=storedog-upstream
+DD_GIT_COMMIT_SHA=
+DD_GIT_REPOSITORY_URL=
+DD_PROFILING_ALLOCATION_ENABLED=true
+DD_PROFILING_ENABLED=true
+DD_PROFILING_TIMELINE_ENABLED=true
+DD_RUNTIME_METRICS_ENABLED=true
+DD_SERVICE=store-frontend-api
+DD_VERSION=1.0.0
+## backend
+Defaulted container "backend" out of: backend, wait-for-db (init)
+puma 5.6.2 (tcp://0.0.0.0:4000) [app]              
+DD_ENV=storedog-upstream
+DD_GIT_COMMIT_SHA=
+DD_GIT_REPOSITORY_URL=
+DD_PROFILING_ALLOCATION_ENABLED=true
+DD_PROFILING_ENABLED=true
+DD_PROFILING_TIMELINE_ENABLED=true
+DD_RUNTIME_METRICS_ENABLED=true
+DD_SERVICE=store-backend
+DD_VERSION=1.0.0
+## worker
+Defaulted container "worker" out of: worker, wait-for-db (init)
+sidekiq 6.4.0 app [0 of 2 busy]                            
+DD_ENV=storedog-upstream
+DD_GIT_COMMIT_SHA=
+DD_GIT_REPOSITORY_URL=
+DD_PROFILING_ALLOCATION_ENABLED=true
+DD_PROFILING_ENABLED=true
+DD_PROFILING_TIMELINE_ENABLED=true
+DD_RUNTIME_METRICS_ENABLED=true
+DD_SERVICE=store-worker
+DD_VERSION=1.0.0
+## service-proxy
+nginx: master process nginx -g daemon off; 
+DD_ENV=storedog-upstream
+DD_SERVICE=service-proxy
+DD_TRACE_AGENT_URL=unix:///var/run/datadog/apm.socket
+DD_VERSION=1.28.0

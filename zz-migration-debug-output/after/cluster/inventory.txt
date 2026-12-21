@@ -1,0 +1,36 @@
+## datadogagents
+No resources found
+## opentelemetrycollectors
+NAMESPACE                       NAME                               MODE         VERSION   READY   AGE   IMAGE                                          MANAGEMENT
+opentelemetry-operator-system   opentelemetry-kube-stack-cluster   deployment   0.162.0   1/1     18m   otel/opentelemetry-collector-contrib:0.166.0   managed
+opentelemetry-operator-system   opentelemetry-kube-stack-daemon    daemonset    0.162.0   1/1     18m   otel/opentelemetry-collector-contrib:0.166.0   managed
+## instrumentations
+NAMESPACE                       NAME                       AGE   ENDPOINT                                                                                                SAMPLER                 SAMPLER ARG
+opentelemetry-operator-system   opentelemetry-kube-stack   18m   http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318   parentbased_always_on   
+NAME                    	NAMESPACE                    	REVISION	UPDATED                             	STATUS  	CHART                          	APP VERSION
+cert-manager            	cert-manager                 	1       	2026-12-21 15:37:54.937018 +0100 CET	deployed	cert-manager-v1.21.3           	v1.21.3    
+datadog-operator        	default                      	1       	2026-12-21 15:24:53.232041 +0100 CET	deployed	datadog-operator-2.33.0        	1.32.0     
+opentelemetry-kube-stack	opentelemetry-operator-system	1       	2026-12-21 15:38:13.427577 +0100 CET	deployed	opentelemetry-kube-stack-0.29.0	0.162.0    
+NS                              NAME                                              IMAGES
+kube-system                     svclb-traefik-4ee6a38e                            rancher/klipper-lb:v0.4.18,rancher/klipper-lb:v0.4.18
+opentelemetry-operator-system   opentelemetry-kube-stack-daemon-collector         otel/opentelemetry-collector-contrib:0.166.0
+cert-manager                    cert-manager                                      quay.io/jetstack/cert-manager-controller:v1.21.3
+cert-manager                    cert-manager-cainjector                           quay.io/jetstack/cert-manager-cainjector:v1.21.3
+cert-manager                    cert-manager-webhook                              quay.io/jetstack/cert-manager-webhook:v1.21.3
+default                         datadog-operator                                  registry.datadoghq.com/operator:1.32.0
+fake-traffic                    curl-traffic                                      curlimages/curl:8.17.0
+kube-system                     coredns                                           rancher/mirrored-coredns-coredns:1.15.0
+kube-system                     local-path-provisioner                            rancher/local-path-provisioner:v0.0.37
+kube-system                     metrics-server                                    rancher/mirrored-metrics-server:v0.9.1
+kube-system                     traefik                                           rancher/mirrored-library-traefik:3.7.19
+opentelemetry-operator-system   kube-state-metrics                                registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.17.0
+opentelemetry-operator-system   opentelemetry-kube-stack-cluster-collector        otel/opentelemetry-collector-contrib:0.166.0
+opentelemetry-operator-system   opentelemetry-kube-stack-opentelemetry-operator   ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.162.0
+storedog                        ads                                               storedog-local/ads-java:otel
+storedog                        backend                                           storedog-local/backend:otel
+storedog                        discounts                                         storedog-local/discounts:otel
+storedog                        frontend                                          storedog-local/frontend:otel
+storedog                        service-proxy                                     storedog-local/nginx:otel
+storedog                        worker                                            storedog-local/backend:otel
+storedog                        postgres                                          storedog-local/postgres:dev
+storedog                        redis                                             redis:6.2-alpine

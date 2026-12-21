@@ -1,0 +1,80 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: discounts
+spec:
+  ports:
+    - port: 2814
+      targetPort: 2814
+      name: http
+  selector:
+    app: store-discounts
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: discounts
+  labels:
+    app: store-discounts
+    team: discounts
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: store-discounts
+  template:
+    metadata:
+      labels:
+        app: store-discounts
+        team: discounts
+        # No Datadog SDK injection by the Datadog Cluster Agent's Admission Controller (O-05)
+        admission.datadoghq.com/enabled: "false"
+      annotations:
+        # Upstream OpenTelemetry SDK injected by the OpenTelemetry Operator (O-05, O-07)
+        instrumentation.opentelemetry.io/inject-python: opentelemetry-operator-system/opentelemetry-kube-stack
+        # Service identity, read by k8s_attributes in the OpenTelemetry Collectors and by the SDK (C-03, S-08).
+        # It replaces DD_SERVICE, DD_ENV, and DD_VERSION (S-15).
+        resource.opentelemetry.io/service.name: store-discounts
+        resource.opentelemetry.io/service.version: "1.0.0"
+        resource.opentelemetry.io/deployment.environment.name: storedog-upstream
+        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/discounts.logs (C-03)
+        resource.opentelemetry.io/datadog.log.source: python
+    spec:
+      initContainers:
+        - name: wait-for-db
+          image: busybox:1.37.0
+          command: ['sh', '-c', 'until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done;']
+      containers:
+        - name: discounts
+          image: storedog-local/discounts:otel
+          ports:
+            - containerPort: 2814
+          env:
+            # Logs: the daemon OpenTelemetry Collector tails the standard output, so the SDK doesn't also export them (S-10, S-14)
+            - name: OTEL_LOGS_EXPORTER
+              value: none
+            # Adds the trace context to the log records of Python's logging module (replaces ddtrace's patch(logging=True))
+            - name: OTEL_PYTHON_LOG_CORRELATION
+              value: "true"
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: storedog-secrets
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: POSTGRES_USER
+            - name: POSTGRES_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: DB_HOST
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "200m"

@@ -1,0 +1,27 @@
+## datadogagents
+NAMESPACE   NAME      AGENT             CLUSTER-AGENT     CLUSTER-CHECKS-RUNNER   AGE
+default     datadog   Running (1/1/1)   Running (1/1/1)                           2m6s
+## opentelemetrycollectors
+error: the server doesn't have a resource type "opentelemetrycollectors"
+## instrumentations
+error: the server doesn't have a resource type "instrumentations"
+NAME            	NAMESPACE	REVISION	UPDATED                             	STATUS  	CHART                  	APP VERSION
+datadog-operator	default  	1       	2026-12-21 15:24:53.232041 +0100 CET	deployed	datadog-operator-2.33.0	1.32.0     
+NS             NAME                     IMAGES
+default        datadog-agent            registry.datadoghq.com/agent:7.85.5,registry.datadoghq.com/agent:7.85.5,registry.datadoghq.com/agent:7.85.5,registry.datadoghq.com/agent:7.85.5
+kube-system    svclb-traefik-4ee6a38e   rancher/klipper-lb:v0.4.18,rancher/klipper-lb:v0.4.18
+default        datadog-cluster-agent    registry.datadoghq.com/cluster-agent:7.85.5
+default        datadog-operator         registry.datadoghq.com/operator:1.32.0
+fake-traffic   curl-traffic             curlimages/curl:8.17.0
+kube-system    coredns                  rancher/mirrored-coredns-coredns:1.15.0
+kube-system    local-path-provisioner   rancher/local-path-provisioner:v0.0.37
+kube-system    metrics-server           rancher/mirrored-metrics-server:v0.9.1
+kube-system    traefik                  rancher/mirrored-library-traefik:3.7.19
+storedog       ads                      storedog-local/ads-java:dev
+storedog       backend                  storedog-local/backend:dev
+storedog       discounts                storedog-local/discounts:dev
+storedog       frontend                 storedog-local/frontend:dev
+storedog       service-proxy            storedog-local/nginx:dev
+storedog       worker                   storedog-local/backend:dev
+storedog       postgres                 storedog-local/postgres:dev
+storedog       redis                    redis:6.2-alpine
