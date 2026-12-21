@@ -72,6 +72,12 @@ Rails.application.configure do
   
   # This specifies to log in JSON format
   config.lograge.formatter = Lograge::Formatters::Json.new
+  # Trace and log correlation: the datadog gem added dd.trace_id and dd.span_id to the lograge lines. Add the
+  # OpenTelemetry trace context instead, in the trace_id and span_id fields (ADAPT-EXISTING-CONFIG.md S-14).
+  config.lograge.custom_options = lambda do |_event|
+    span_context = OpenTelemetry::Trace.current_span.context
+    span_context.valid? ? { trace_id: span_context.hex_trace_id, span_id: span_context.hex_span_id } : {}
+  end
   
   ## Enable log coloration
   config.colorize_logging = false

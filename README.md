@@ -9,8 +9,14 @@ Storedog is a Dockerized e-commerce site used primarily in labs run at [learn.da
 - **Postgres**: A Postgres database that stores the product catalog and order data, as well as the Discount service's data.
 - **Nginx**: A reverse proxy that routes requests to the appropriate service. Also known as `service-proxy`. 
 - **DBM**: An optional Python service that runs a long-running query to demonstrate Database Monitoring. See [the DBM service's README](./services/dbm/README.md) for details on how to run this service.
-- **The Datadog Agent**: collects metrics and traces from the other services and sends them to Datadog.
+- **The Datadog Agent**: with Docker Compose, collects metrics and traces from the other services and sends them to Datadog.
+- **The OpenTelemetry Collectors**: on Kubernetes, collect the traces, metrics, and logs of the other services, which use the upstream OpenTelemetry SDKs, and send them to Datadog. See [`k8s-manifests/opentelemetry/README.md`](./k8s-manifests/opentelemetry/README.md).
 - **Puppeteer**: A Node.js service that runs a headless browser to generate RUM data for the frontend.
+
+> [!WARNING]
+> The service images now use the upstream OpenTelemetry SDKs, configured for Kubernetes. The Docker Compose files
+> still configure the Datadog SDKs and the Datadog Agent, so with Docker Compose the services send no traces until the
+> Compose files are migrated too.
 
 > [!NOTE]
 > This application is built and tested to run within [Datadog Learning Center](https://learn.datadoghq.com/) lab environments. This application can be run outside of the Datadog Learning Center lab environments, but some features may not work as expected. 

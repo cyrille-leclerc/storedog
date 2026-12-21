@@ -27,19 +27,28 @@ spec:
       labels:
         app: store-ads
         team: advertisements
+        # No Datadog SDK injection by the Datadog Cluster Agent's Admission Controller (O-05)
+        admission.datadoghq.com/enabled: "false"
       annotations:
-        ad.datadoghq.com/ads.logs: '[{"source": "java"}]'
+        # Upstream OpenTelemetry SDK injected by the OpenTelemetry Operator (O-05, O-07)
+        instrumentation.opentelemetry.io/inject-java: opentelemetry-operator-system/opentelemetry-kube-stack
+        # Service identity, read by k8s_attributes in the OpenTelemetry Collectors and by the SDK (C-03, S-08).
+        # It replaces DD_SERVICE, DD_ENV, and DD_VERSION (S-15).
+        resource.opentelemetry.io/service.name: store-ads
+        resource.opentelemetry.io/service.version: "${DD_VERSION_ADS}"
+        resource.opentelemetry.io/deployment.environment.name: ${DD_ENV}
+        # Log source of the Datadog log integration pipeline, from the former ad.datadoghq.com/ads.logs (C-03)
+        resource.opentelemetry.io/datadog.log.source: java
     spec:
-      volumes:
-        - name: apmsocketpath
-          hostPath:
-            path: /var/run/datadog/
       containers:
         - name: ads
           image: ${REGISTRY_URL}/ads-java:${SD_TAG}
           ports:
             - containerPort: 3030
           env:
+            # Logs: the daemon OpenTelemetry Collector tails the standard output, so the SDK doesn't also export them (S-10, S-14)
+            - name: OTEL_LOGS_EXPORTER
+              value: none
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -55,23 +64,6 @@ spec:
                 configMapKeyRef:
                   name: storedog-config
                   key: DB_HOST
-            - name: DD_ENV
-              valueFrom:
-                configMapKeyRef:
-                  name: storedog-config
-                  key: DD_ENV
-            - name: DD_SERVICE
-              value: store-ads
-            - name: DD_VERSION
-              value: ${DD_VERSION_ADS}
-            - name: DD_RUNTIME_METRICS_ENABLED
-              value: "true"
-            - name: DD_PROFILING_ENABLED
-              value: "true"
-            - name: DD_PROFILING_ALLOCATION_ENABLED
-              value: "true"
-            - name: DD_PROFILING_TIMELINE_ENABLED
-              value: "true"
           resources:
             requests:
               memory: "256Mi"
@@ -79,6 +71,3 @@ spec:
             limits:
               memory: "512Mi"
               cpu: "400m"
-          volumeMounts:
-            - name: apmsocketpath
-              mountPath: /var/run/datadog
