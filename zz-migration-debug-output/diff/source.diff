@@ -458,7 +458,7 @@ index f498978f..e5ddcc95 100644
        - DD_VERSION=${DD_VERSION_NGINX:-1.28.0}
      labels:
 diff --git a/k8s-manifests/README.md b/k8s-manifests/README.md
-index 6a949ea3..b1dc2dde 100644
+index 6a949ea3..85dbd7ee 100644
 --- a/k8s-manifests/README.md
 +++ b/k8s-manifests/README.md
 @@ -12,6 +12,7 @@ k8s-manifests/
@@ -494,7 +494,17 @@ index 6a949ea3..b1dc2dde 100644
  export DD_VERSION_ADS=1.0.0
  export DD_VERSION_ADS_PYTHON=1.0.0
  export DD_VERSION_BACKEND=1.0.0
-@@ -196,6 +201,39 @@ kubectl create secret generic datadog-secret \
+@@ -179,7 +184,8 @@ To test TLS on a local cluster instead, keep `ENABLE_SSL=true` and mount a certi
+ ```bash
+ helm repo add datadog https://helm.datadoghq.com
+ helm repo update
+-helm install datadog-operator datadog/datadog-operator
++helm install datadog-operator datadog/datadog-operator \
++  --set-string 'podAnnotations.resource\.opentelemetry\.io/datadog\.log\.source=agent'
+ ```
+ 
+ 2. Create a Kubernetes secret with your Datadog API and app keys:
+@@ -196,6 +202,39 @@ kubectl create secret generic datadog-secret \
  envsubst < k8s-manifests/datadog/datadog-agent.yaml | kubectl apply -f -
  ```
  
@@ -535,7 +545,7 @@ index 6a949ea3..b1dc2dde 100644
  
  The storedog-app definition files contain variables which need to be set before applying them to the cluster. The command below uses `envsubst` to substitute the environment variable in the definition file.
 diff --git a/k8s-manifests/datadog/datadog-agent.yaml b/k8s-manifests/datadog/datadog-agent.yaml
-index 667f89e1..ad0f56f2 100644
+index 667f89e1..492caff2 100644
 --- a/k8s-manifests/datadog/datadog-agent.yaml
 +++ b/k8s-manifests/datadog/datadog-agent.yaml
 @@ -4,7 +4,7 @@ metadata:
@@ -566,11 +576,20 @@ index 667f89e1..ad0f56f2 100644
      clusterChecks: # Required for integrations
        enabled: true
      # Datadog security features
-@@ -46,8 +52,15 @@ spec:
+@@ -39,6 +45,8 @@ spec:
+     # Used to monitor pods running on the control plane nodes.
+     # This is required for etcd integration.
+     nodeAgent:
++      annotations: # selects the Datadog Agent logs pipeline, which sets the status of each line (A-05)
++        resource.opentelemetry.io/datadog.log.source: agent
+       tolerations:
+         - key: node-role.kubernetes.io/control-plane
+           operator: Exists
+@@ -46,8 +54,15 @@ spec:
        env:
          - name: DD_CLOUD_PROVIDER_METADATA
            value: "[]"
-+        - name: DD_LOG_FORMAT_JSON # parsed by the daemon OpenTelemetry Collector, which tails these logs (A-05)
++        - name: DD_LOG_FORMAT_JSON # Datadog turns the JSON fields into log attributes (A-05)
 +          value: "true"
        containers:
          agent:
@@ -582,20 +601,22 @@ index 667f89e1..ad0f56f2 100644
            volumeMounts:
              - name: etcd-certs # Used for etcd integration
                readOnly: true
-@@ -86,3 +99,7 @@ spec:
+@@ -86,3 +101,9 @@ spec:
            #       path: /var/log/kubernetes/apiserver/audit.log
            #       service: kube-apiserver-audit
            #       source: kubernetes.audit
 +    clusterAgent:
++      annotations: # selects the Datadog Agent logs pipeline, which sets the status of each line (A-05)
++        resource.opentelemetry.io/datadog.log.source: agent
 +      env:
 +        - name: DD_LOG_FORMAT_JSON # (A-05)
 +          value: "true"
 diff --git a/k8s-manifests/opentelemetry/values.yaml b/k8s-manifests/opentelemetry/values.yaml
 new file mode 100644
-index 00000000..3e73049b
+index 00000000..48885575
 --- /dev/null
 +++ b/k8s-manifests/opentelemetry/values.yaml
-@@ -0,0 +1,633 @@
+@@ -0,0 +1,573 @@
 +# Values of the opentelemetry-kube-stack Helm chart 0.29.0: the DDOT Collector as a DaemonSet (OTLP, pod logs, host and
 +# container metrics) and as a Deployment (Kubernetes objects and state). Copied from the reference values, without the
 +# sections that Storedog doesn't use (Instrumentation, host profiler):
@@ -984,66 +1005,6 @@ index 00000000..3e73049b
 +      receivers:
 +        file_log:
 +          start_at: beginning
-+          # Parse the JSON logs of the Datadog Agent and Operator, in the default namespace (see datadog-agent.yaml). DIFF: namespace
-+          # The operators only apply to that namespace: they do nothing without the Datadog Agent.
-+          # FIXME the Agent's JMXFetch lines are wrapped as {"msg": "<yyyy-MM-dd HH:mm:ss> UTC | JMX |
-+          # <LEVEL> | ..."} without a level field: their level would need a `regex_parser` on the
-+          # message, see https://github.com/DataDog/datadog-agent/issues/57387.
-+          operators:
-+            # The preset's container parser (Helm replaces lists, so it's repeated here).
-+            - type: container
-+              id: container-parser
-+              max_log_size: 102400
-+            - type: json_parser
-+              id: datadog-json-parser
-+              if: 'resource["k8s.namespace.name"] == "default" and body matches "^\\s*\\{"'
-+              parse_from: body
-+              parse_to: attributes.datadog_log
-+              severity:
-+                parse_from: attributes.datadog_log.level
-+                mapping:
-+                  fatal: critical
-+              # JMXFetch lines have no level field: send them as is, without logging an error.
-+              on_error: send_quiet
-+            - type: move
-+              id: datadog-json-msg
-+              if: 'attributes["datadog_log"] != nil and attributes["datadog_log"]["msg"] != nil'
-+              from: attributes.datadog_log.msg
-+              to: body
-+            - type: move
-+              id: datadog-json-code-file
-+              if: 'attributes["datadog_log"] != nil and attributes["datadog_log"]["file"] != nil'
-+              from: attributes.datadog_log.file
-+              to: attributes["code.file.path"]
-+            - type: move
-+              id: datadog-json-code-line
-+              if: 'attributes["datadog_log"] != nil and attributes["datadog_log"]["line"] != nil'
-+              from: attributes.datadog_log.line
-+              to: attributes["code.line.number"]
-+            - type: move
-+              id: datadog-json-code-func
-+              if: 'attributes["datadog_log"] != nil and attributes["datadog_log"]["func"] != nil'
-+              from: attributes.datadog_log.func
-+              to: attributes["code.function.name"]
-+            # Drop `level`, already the severity, and the Agent's `time` and the Operator's `ts`:
-+            # the container parser's CRI timestamp is more precise (ns vs. s and ms).
-+            - type: remove
-+              id: datadog-json-level
-+              if: 'attributes["datadog_log"] != nil and attributes["datadog_log"]["level"] != nil'
-+              field: attributes.datadog_log.level
-+            - type: remove
-+              id: datadog-json-time
-+              if: 'attributes["datadog_log"] != nil and attributes["datadog_log"]["time"] != nil'
-+              field: attributes.datadog_log.time
-+            - type: remove
-+              id: datadog-json-ts
-+              if: 'attributes["datadog_log"] != nil and attributes["datadog_log"]["ts"] != nil'
-+              field: attributes.datadog_log.ts
-+            # Keep the other fields (agent, logger, the Operator's extra fields) as attributes.
-+            - type: flatten
-+              id: datadog-json-flatten
-+              if: 'attributes["datadog_log"] != nil'
-+              field: attributes.datadog_log
 +
 +        host_metrics:
 +          scrapers:

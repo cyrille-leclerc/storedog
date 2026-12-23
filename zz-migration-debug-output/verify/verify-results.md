@@ -60,3 +60,18 @@ On Kubernetes, the same day, with only the image tag of the DDOT Collectors chan
 | Multi-line logs in one entry | **Failed**, as with 7.86.0: three errors gave nine entries (finding F15) |
 | Infrastructure tags lost with 7.86.0 (finding F9) | Present on the traces and logs of `discounts` |
 | `Impossible to reach Kubelet` warning | None |
+
+## Log source of the Datadog Agent and Datadog Operator logs
+
+Added after the dry run, on 2026-12-23. The manifests now set `resource.opentelemetry.io/datadog.log.source: agent`
+on these pods, instead of parsing their JSON logs in the DDOT Collector (DataDog/opentelemetry-examples#627). The
+cluster wasn't updated: `after/cluster/` still shows the operators. Test pods wrote one line of each format, in a
+namespace that the operators ignore:
+
+| Log line | Status without a source | Status with `agent` |
+|---|---|---|
+| Datadog Agent, JSON, `ERROR` and `CRITICAL` | info | error, critical |
+| JMXFetch, wrapped in `msg`, `WARN` | info | warn |
+| `system-probe-lite`, text, `WARN` | info | warn |
+| Agent Data Plane, JSON, `WARN` | info | warn |
+| Datadog Operator, JSON, `ERROR` | info | error |
