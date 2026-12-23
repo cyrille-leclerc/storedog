@@ -11,6 +11,7 @@ Checked on 2026-12-23 in Datadog (datadoghq.eu), with `env:storedog-skill-compos
 | Traces connected across the Datadog SDK and DDOT SDK services | Passed | Passed |
 | APM RED metrics equal to the real requests | Passed, normal traffic | Passed, normal traffic and load test |
 | Each log line once, linked to its trace | Passed | Passed, except 154 `ads` lines sent again when the DDOT Collector was installed |
+| Multi-line logs in one entry | Not checked | **Failed:** three Ruby errors with stack traces gave nine entries (finding F15) |
 | Runtime metrics | Passed, new names | Passed, new names |
 | Profiles | Passed for `ads`, `discounts` and `backend` | Passed for `ads`, `discounts` and `backend` |
 | Host and container metrics | Passed | Passed |

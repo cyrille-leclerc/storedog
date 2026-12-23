@@ -1,6 +1,14 @@
 # Findings
 
-About the `dd-instrument-otel` skill at `83e8bb8` (datadog-labs/agent-skills#295), the `dd-apm` skill at `d3eca44`, and the guide `ADAPT-EXISTING-CONFIG.md`. No pull request fixes them yet.
+About the `dd-instrument-otel` skill at `83e8bb8` (datadog-labs/agent-skills#295), the `dd-apm` skill at `d3eca44`, and the guide `ADAPT-EXISTING-CONFIG.md`. 
+
+| Pull request | Fixes |
+|---|---|
+| DataDog/opentelemetry-examples#625 (guide) | F1, F2, F9, F10, F14, F15 |
+| datadog-labs/agent-skills#295 (`dd-instrument-otel`) | F1, F2, F4, F5, F6, F7, F8, F12 |
+| datadog-labs/agent-skills#300 (`dd-apm`) | F1, F2, F11 |
+
+Two findings were wrong in the first version of this file: F3 and F13. Their text below is corrected.
 
 ## High
 
@@ -9,7 +17,7 @@ About the `dd-instrument-otel` skill at `83e8bb8` (datadog-labs/agent-skills#295
 - **Where:** guide (S-13), `dd-instrument-otel`
 - **Evidence:** `service-proxy` keeps the Datadog SDK, and the Datadog Agent gives it a sampling rate, 61.5% here. The DDOT SDKs follow its decision and don't export the traces that it drops, so the Datadog connector can't count them. Counted against real requests: `ads` 168 of 254, `discounts` 172 of 254, `frontend` 842 of 1,270.
 - **`DD_TRACE_SAMPLE_RATE=1` alone isn't enough:** it also turns on the default limit of 100 traces per second. In a load test of up to 347 requests per second, 2,041 of 4,735 `ads` requests were counted.
-- **What the guide says:** that a service follows the decision of the service that starts the trace, and that the connector needs every trace. It doesn't connect the two for a partial migration, where the first service keeps the Datadog SDK.
+- **What the guide says on `main`:** that a service follows the decision of the service that starts the trace, and that the connector needs every trace. It doesn't connect the two for a partial migration, where the first service keeps the Datadog SDK. DataDog/opentelemetry-examples#622 does, for the upstream OpenTelemetry SDKs.
 - **Suggested fix:** in S-13, when the service that starts the traces keeps the Datadog SDK, set `DD_TRACE_SAMPLE_RATE=1` and a high `DD_TRACE_RATE_LIMIT` on it, then sample in the OpenTelemetry Collector after the connector. Warn about the higher ingestion.
 
 ### F2. `ddtrace` 4.18.0 also sends its own APM RED metrics to the Datadog Agent
@@ -17,12 +25,6 @@ About the `dd-instrument-otel` skill at `83e8bb8` (datadog-labs/agent-skills#295
 - **Where:** guide (S-01, C-02), `dd-instrument-otel` (Python)
 - **Evidence:** with `OTEL_TRACES_SPAN_METRICS_ENABLED=false`, `trace.flask.request.hits` and `trace.postgres.query.hits` still arrive, next to `trace.http.server.request.hits`.
 - **Suggested fix:** set `DD_TRACE_STATS_COMPUTATION_ENABLED=false` for Python when a Datadog Agent is reachable. Tested here on both platforms.
-
-### F3. Four links of the skill to the guide lead to sections that don't exist on `main`
-
-- **Where:** `dd-instrument-otel/references/deployment.md` lines 77, 329, 330, 333 and 337
-- **Evidence:** `#c-01-export-to-datadog-with-the-datadog-exporter` is now `#c-01-export-to-datadog`. `#c-15-...`, `#s-14-...` and `#choose-ddot-or-upstream-opentelemetry-for-each-component` have no matching heading.
-- **Suggested fix:** correct the C-01 link. For the others, link to an existing section, or wait until the guide has them. Check the anchors in CI.
 
 ## Medium
 
@@ -36,7 +38,7 @@ About the `dd-instrument-otel` skill at `83e8bb8` (datadog-labs/agent-skills#295
 
 - **Where:** `dd-instrument-otel`, and the guide revision that `dd-apm` pins
 - **Evidence:** the configuration came from the guide on `main`. The pinned revision only points to the documentation.
-- **Suggested fix:** link to the Docker Compose section of the guide, and update the revision that `dd-apm` pins.
+- **Suggested fix:** link to the Docker Compose section of the guide. datadog-labs/agent-skills#262 already updates the revision that `dd-apm` pins.
 
 ### F6. `ddtrace-run` isn't covered
 
@@ -65,7 +67,7 @@ About the `dd-instrument-otel` skill at `83e8bb8` (datadog-labs/agent-skills#295
 ### F10. Installing the DDOT Collector sends existing logs again
 
 - **Where:** guide (C-14 level 1, S-10)
-- **Evidence:** the `file_log` receiver starts at the beginning of each file, so it sent again 154 `ads` lines that the Datadog Agent had already collected. It happens once.
+- **Evidence:** the guide describes this for Docker Compose, not for Kubernetes. The `file_log` receiver starts at the beginning of each file, so it sent again 154 `ads` lines that the Datadog Agent had already collected. It happens once.
 - **Suggested fix:** warn about it in the rollout step.
 
 ## Low
@@ -82,20 +84,28 @@ About the `dd-instrument-otel` skill at `83e8bb8` (datadog-labs/agent-skills#295
 - **Evidence:** a YAML merge doesn't work with the list form that Storedog uses, so the diff also converts the existing variables.
 - **Suggested fix:** say it, and offer `env_file` as an option that keeps the list.
 
-### F13. The check in Datadog needs a permission that isn't documented
-
-- **Where:** `dd-instrument-otel` (`verify.md`)
-- **Evidence:** the application key without `apm_read` gets a 403.
-- **Suggested fix:** list the permission, and offer a `pup` login.
-
 ### F14. Next.js server spans lose their route
 
 - **Where:** DDOT SDK for Node.js, `dd-trace` 6.23.0
 - **Evidence:** with OpenTelemetry semantics, the resource of the `next` server spans is `GET` instead of `GET /[...pages]`.
 - **Suggested fix:** report it to the SDK team, and list it in the known gaps of the guide.
 
-### F15. Logs of Ruby stack traces are no longer grouped on Kubernetes
+### F15. Multi-line logs are split on Kubernetes
 
 - **Where:** guide (C-14 level 1)
-- **Evidence:** `backend` and `worker` use `auto_multi_line_detection` of the Datadog Agent, which no longer collects their logs. Found by reading the configuration, not tested with a stack trace.
+- **Evidence:** `backend` and `worker` use `auto_multi_line_detection` of the Datadog Agent, which no longer collects their logs. Tested with a pod that prints three Ruby errors with their stack traces: nine log entries in Datadog.
 - **Suggested fix:** list it among the changes of level 1, with the `file_log` equivalent.
+
+## Not defects
+
+### F3. Four sections that the skill links to aren't in the guide yet
+
+- **Where:** `dd-instrument-otel/references/deployment.md`
+- **Evidence:** the sections C-01 (under its new title), C-15, S-14 and "Choose DDOT or upstream OpenTelemetry for each component" aren't on `main`. They are in DataDog/opentelemetry-examples#622, which is approved. The first version of this file called these links broken.
+- **What to do:** merge #622 before datadog-labs/agent-skills#295. The links need no change.
+
+### F13. The permission for the check in Datadog
+
+- **Where:** `dd-instrument-otel` (`verify.md`)
+- **Evidence:** the first version of this file said that the permission isn't documented. `verify.md` does name the `apm_read` scope, and explains the 403.
+- **What to do:** nothing.
