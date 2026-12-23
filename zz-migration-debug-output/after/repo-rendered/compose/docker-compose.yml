@@ -135,7 +135,7 @@ services:
       DD_HOSTNAME: storedog-dry-run-host
       DD_OTELCOLLECTOR_CONVERTER_FEATURES: pprof,zpages
       DD_SITE: datadoghq.com
-    image: datadog/ddot-collector:7.86.0
+    image: datadog/ddot-collector:7.87.0
     networks:
       storedog-network: null
     volumes:

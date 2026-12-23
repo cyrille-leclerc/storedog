@@ -76,7 +76,7 @@ index dcb807e8..5ede4a52 100644
  
  Puppeteer service configuration:
 diff --git a/docker-compose.dev.yml b/docker-compose.dev.yml
-index c463e040..b1e503b9 100644
+index c463e040..542a3f30 100644
 --- a/docker-compose.dev.yml
 +++ b/docker-compose.dev.yml
 @@ -1,5 +1,24 @@
@@ -118,7 +118,7 @@ index c463e040..b1e503b9 100644
  
 +  # DDOT Collector: receives OTLP from the services on a DDOT SDK, and exports it to Datadog
 +  ddot-collector:
-+    image: datadog/ddot-collector:7.86.0
++    image: datadog/ddot-collector:7.87.0
 +    command: ["--config=/etc/otelcol/config.yaml"]
 +    restart: always
 +    environment:
@@ -283,7 +283,7 @@ index c463e040..b1e503b9 100644
        - DD_VERSION=${DD_VERSION_NGINX:-1.28.0}
      labels:
 diff --git a/docker-compose.yml b/docker-compose.yml
-index f498978f..e5ddcc95 100644
+index f498978f..0181923d 100644
 --- a/docker-compose.yml
 +++ b/docker-compose.yml
 @@ -1,9 +1,28 @@
@@ -320,7 +320,7 @@ index f498978f..e5ddcc95 100644
        - /sys/fs/cgroup/:/host/sys/fs/cgroup:ro
        - postgres_logs:/var/log/pg_log:ro
 +  ddot-collector:
-+    image: datadog/ddot-collector:7.86.0
++    image: datadog/ddot-collector:7.87.0
 +    command: ["--config=/etc/otelcol/config.yaml"]
 +    restart: always
 +    environment:
@@ -613,7 +613,7 @@ index 667f89e1..492caff2 100644
 +          value: "true"
 diff --git a/k8s-manifests/opentelemetry/values.yaml b/k8s-manifests/opentelemetry/values.yaml
 new file mode 100644
-index 00000000..a548e053
+index 00000000..341e24b0
 --- /dev/null
 +++ b/k8s-manifests/opentelemetry/values.yaml
 @@ -0,0 +1,577 @@
@@ -641,7 +641,7 @@ index 00000000..a548e053
 +      #  repository: otel/opentelemetry-collector-contrib
 +      #  tag: "0.166.0"
 +      repository: datadog/ddot-collector
-+      tag: 7.86.0
++      tag: 7.87.0 # DIFF: 7.86.0 loses infrastructure tags
 +
 +kubeStateMetrics:
 +  enabled: true

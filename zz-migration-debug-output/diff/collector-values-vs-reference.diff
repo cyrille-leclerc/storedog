@@ -22,6 +22,15 @@
  # Apply resourceAttributes with action: insert. The chart's default, upsert, overwrites the values that the telemetry
  # already has.
  resourceAttributesAction: insert
+@@ -18,7 +22,7 @@
+       #  repository: otel/opentelemetry-collector-contrib
+       #  tag: "0.166.0"
+       repository: datadog/ddot-collector
+-      tag: 7.86.0
++      tag: 7.87.0 # DIFF: 7.86.0 loses infrastructure tags
+ 
+ kubeStateMetrics:
+   enabled: true
 @@ -30,6 +34,10 @@
  # not supported by the resource detection processor, set k8s.cluster.name via
  # a resource/cluster processor (see README).
@@ -112,7 +121,7 @@
 -    # Recommended: run as a DaemonSet to collect profiles from every supported node
 -    # and provide a cluster-wide view.
 -    mode: daemonset
--
+ 
 -    # The ddot-ebpf image is a dedicated distribution: its binary may not
 -    # include the shared defaultCRConfig components. Isolation keeps the shared
 -    # config, presets, and targetAllocator from being merged into this collector.
@@ -212,7 +221,7 @@
 -      # /tmp is required because the container uses a read-only root filesystem.
 -      - name: tmpdir
 -        mountPath: /tmp
- 
+-
 -    volumes:
 -      - name: tmpdir
 -        emptyDir: {}

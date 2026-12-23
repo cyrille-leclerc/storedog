@@ -63,7 +63,7 @@ Two findings were wrong in the first version of this file: F3 and F13. Their tex
 - **Where:** guide, reference `values.yaml`
 - **Evidence:** on k3s, the tagger of the `infraattributes` processor doesn't find the kubelet and logs `Impossible to reach Kubelet through HTTPS`. Traces and logs lose `image_id`, `docker_image`, `short_image`, `kube_qos`, `pod_phase` and `kube_ownerref_kind`. The tags that come from `k8s_attributes`, such as `pod_name` and `kube_deployment`, stay.
 - **Rolled back:** the first version of this dry run set `DD_KUBERNETES_KUBELET_HOST` on the DaemonSet. It works, but it's a Datadog-specific variable that the OpenTelemetry Operator doesn't set.
-- **Suggested fix:** use the DDOT Collector 7.87.0, which reads the pods from the Kubernetes API server by default. On 7.86.0, `use_kubelet_collector: false` in the `dogtel` extension does the same. Both were tried on the test cluster and aren't part of this change.
+- **Suggested fix:** use the DDOT Collector 7.87.0, which reads the pods from the Kubernetes API server by default. On 7.86.0, `use_kubelet_collector: false` in the `dogtel` extension does the same. Both were tried on the test cluster. This change uses 7.87.0.
 
 ### F10. Installing the DDOT Collector sends existing logs again
 

@@ -52,7 +52,8 @@ Datadog needs one to two minutes to receive all the metrics: a first query of th
 
 ## Second check with the DDOT Collector 7.87.0
 
-On Kubernetes, the same day, with only the image tag of the DDOT Collectors changed to 7.87.0. The manifests of this branch still use 7.86.0.
+On Kubernetes, the same day, with only the image tag of the DDOT Collectors changed to 7.87.0. The manifests and the
+Compose files of this branch now use 7.87.0 too.
 
 | Check | Result |
 |---|---|
@@ -60,6 +61,10 @@ On Kubernetes, the same day, with only the image tag of the DDOT Collectors chan
 | Multi-line logs in one entry | **Failed**, as with 7.86.0: three errors gave nine entries (finding F15) |
 | Infrastructure tags lost with 7.86.0 (finding F9) | Present on the traces and logs of `discounts` |
 | `Impossible to reach Kubelet` warning | None |
+
+On Docker Compose, the `ddot-collector` service of this branch was restarted with 7.87.0 at 16:20 UTC. It started without
+errors, and a test metric and 11 test traces sent to it over OTLP arrived in Datadog. The 10 traces with HTTP attributes gave
+10 hits in `trace.http.server.request.hits`. The Storedog services weren't running, so they weren't checked again.
 
 ## Log source of the Datadog Agent and Datadog Operator logs
 

@@ -14,8 +14,9 @@ Start with [`skill-findings.md`](skill-findings.md) for what the dry run says ab
 | Date | 2026-12-23. All times are UTC |
 | Skill | `dd-instrument-otel` at `83e8bb8` (datadog-labs/agent-skills#295), which hands Kubernetes over to `dd-apm` (`k8s-otel/adapt-otel`, `verify-otel`, `onboarding-summary-otel`) at `d3eca44` |
 | Guide | `ADAPT-EXISTING-CONFIG.md` of DataDog/opentelemetry-examples at `e128a162`, the revision that `dd-apm` pins. The Docker Compose section comes from `main` at `b0256b2` |
-| Docker Compose | Rancher Desktop, Docker 29.9.2, arm64. Datadog Agent 7.87.0, standalone DDOT Collector 7.86.0 |
-| Kubernetes | Rancher Desktop, k3s v1.37.3, one arm64 node. Datadog Agent 7.85.5 (Operator chart 2.33.0), DDOT Collector 7.86.0 (OpenTelemetry Kube Stack chart 0.29.0), cert-manager v1.21.3 |
+| Docker Compose | Rancher Desktop, Docker 29.9.2, arm64. Datadog Agent 7.87.0, standalone DDOT Collector 7.86.0, then 7.87.0 |
+| Kubernetes | Rancher Desktop, k3s v1.37.3, one arm64 node. Datadog Agent 7.85.5 (Operator chart 2.33.0), DDOT Collector 7.86.0, then 7.87.0 (OpenTelemetry Kube Stack chart 0.29.0), cert-manager v1.21.3 |
+| DDOT Collector version | The change uses 7.87.0. The dry run used 7.86.0: `before/`, `after/cluster/`, `after/compose/` and the first checks are from that version. [`verify/verify-results.md`](verify/verify-results.md) lists what was checked again with 7.87.0 |
 | SDKs before | `dd-java-agent` 1.70.0 (the latest release, not pinned), `ddtrace` 4.16.1, `dd-trace` 6.23.0 |
 | SDKs after | `dd-java-agent` 1.70.0 (pinned), `ddtrace` 4.18.0 with `opentelemetry-*` 1.45.3, `dd-trace` 6.23.0 |
 | Datadog site | datadoghq.eu |
