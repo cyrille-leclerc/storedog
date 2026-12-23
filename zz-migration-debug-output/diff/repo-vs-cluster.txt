@@ -1,0 +1,29 @@
+Rendered manifests against the captured workloads: fields that differ
+
+== before
+Deployment/ads: same
+Deployment/backend: same
+Deployment/discounts: same
+Deployment/frontend: same
+Deployment/service-proxy: 
+  .spec.template.spec.hostNetwork: missing in the cluster
+  .spec.template.spec.dnsPolicy: rendered 'ClusterFirstWithHostNet', cluster 'ClusterFirst'
+Deployment/worker: 
+  .spec.template.spec.containers[worker].resources.limits.cpu: rendered '1000m', cluster '1'
+StatefulSet/postgres: same
+StatefulSet/redis: same
+8 workloads compared
+
+== after
+Deployment/ads: same
+Deployment/backend: same
+Deployment/discounts: same
+Deployment/frontend: same
+Deployment/service-proxy: 
+  .spec.template.spec.hostNetwork: missing in the cluster
+  .spec.template.spec.dnsPolicy: rendered 'ClusterFirstWithHostNet', cluster 'ClusterFirst'
+Deployment/worker: 
+  .spec.template.spec.containers[worker].resources.limits.cpu: rendered '1000m', cluster '1'
+StatefulSet/postgres: same
+StatefulSet/redis: same
+8 workloads compared

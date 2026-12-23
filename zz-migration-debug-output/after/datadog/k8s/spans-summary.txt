@@ -1,0 +1,44 @@
+== store-ads
+     59 spring.handler | server | spring-web-controller | ResourceHttpRequestHandler.handleRequest
+      8 spring.handler | server | spring-web-controller | BasicErrorController.error
+      8 servlet.request | server | tomcat-server | GET /error
+      1 postgresql.query | client | java-jdbc-statement | postgresql.query
+== store-discounts
+     94 postgresql.query | client | psycopg | SELECT discount_type.id, discount_type.name, discount_type.influencer_id, discount_type.discount_query FROM disc
+     93 postgresql.query | client | psycopg | SELECT influencer.id, influencer.name FROM influencer WHERE influencer.id = ?
+      2 postgresql.query | client | psycopg | postgres.connection.rollback
+      1 http.server.request | server | flask | GET /discount
+      1 Internal | internal | flask | flask_sqlalchemy.extension._teardown_session
+      1 Internal | internal | flask | flask_cors.extension.cors_after_request
+      1 Internal | internal | flask | flask.response
+      1 Internal | internal | flask | flask.process_response
+      1 Internal | internal | flask | flask.jsonify
+      1 Internal | internal | flask | flask.do_teardown_request
+      1 Internal | internal | flask | flask.do_teardown_appcontext
+      1 Internal | internal | flask | flask.dispatch_request
+== store-frontend-api
+     51 http.client.request | client | fetch | GET
+     50 http.client.request | client | http | GET
+     34 http.server.request | server | next | GET
+     17 http.server.request | server | http | GET /[...pages]
+     16 http.server.request | server | http | GET /api/pages/[slug]
+     16 client.request | client | net | service-proxy:80
+     16 client.request | client | dns | service-proxy
+== store-backend
+     31 rails.cache | internal | active_support | GET
+     31 postgres.query | client | active_record | SELECT spree_cms_pages . * FROM spree_cms_pages WHERE spree_cms_pages . deleted_at IS ? AND spree_cms_pages 
+     31 active_record.instantiation | internal | active_record | Spree::CmsPage
+     16 rails.action_controller | internal | action_pack | Spree::Api::V2::Storefront::CmsPagesController#show
+     16 rack.request | server | rack | Spree::Api::V2::Storefront::CmsPagesController#show
+     15 postgres.query | client | active_record | SELECT spree_stores . * FROM spree_stores WHERE spree_stores . deleted_at IS ? AND ( url like ? ) ORDER BY s
+     15 pg.exec.prepared | client | pg | a3
+     15 pg.exec.params | client | pg | SELECT spree_stores . * FROM spree_stores WHERE spree_stores . deleted_at IS ? AND ( url like ? ) ORDER BY spree_stores
+     15 active_record.instantiation | internal | active_record | Spree::Store
+      8 pg.exec.prepared | client | pg | a4
+      7 pg.exec.prepared | client | pg | a2
+== service-proxy
+     21 nginx.request | client | nginx | GET /services/backend/api/v2/storefront/cms_pages/api,ads
+     21 nginx.request | client | nginx | GET /api/pages/api,ads
+     21 nginx.request | client | nginx | GET /api/ads
+      8 nginx.request | client | nginx | GET /services/ads/nope
+      1 nginx.request | client | nginx | GET /services/discounts/discount

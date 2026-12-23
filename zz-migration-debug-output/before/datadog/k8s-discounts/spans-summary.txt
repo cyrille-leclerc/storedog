@@ -1,0 +1,29 @@
+== store-ads
+     14 spring.handler | server | spring-web-controller | ResourceHttpRequestHandler.handleRequest
+      1 spring.handler | server | spring-web-controller | BasicErrorController.error
+      1 servlet.request | server | tomcat-server | GET /error
+== store-discounts
+== store-frontend-api
+     13 http.request | client | http | GET
+     13 http.request | client | fetch | GET
+      2 web.request | server | http | GET /api/pages/[slug]
+      2 web.request | server | http | GET /[...pages]
+      2 tcp.connect | client | net | service-proxy:80
+      2 next.request | server | next | GET /api/pages/[slug]
+      2 next.request | server | next | GET /[...pages]
+      2 dns.lookup | client | dns | service-proxy
+== store-backend
+      4 rails.cache | internal | active_support | GET
+      4 postgres.query | client | active_record | SELECT spree_cms_pages . * FROM spree_cms_pages WHERE spree_cms_pages . deleted_at IS ? AND spree_cms_pages 
+      4 active_record.instantiation | internal | active_record | Spree::CmsPage
+      2 rails.action_controller | internal | action_pack | Spree::Api::V2::Storefront::CmsPagesController#show
+      2 rack.request | server | rack | Spree::Api::V2::Storefront::CmsPagesController#show
+      2 postgres.query | client | active_record | SELECT spree_stores . * FROM spree_stores WHERE spree_stores . deleted_at IS ? AND ( url like ? ) ORDER BY s
+      2 pg.exec.prepared | client | pg | a11
+      2 pg.exec.prepared | client | pg | a10
+      2 pg.exec.params | client | pg | SELECT spree_stores . * FROM spree_stores WHERE spree_stores . deleted_at IS ? AND ( url like ? ) ORDER BY spree_stores
+      2 active_record.instantiation | internal | active_record | Spree::Store
+== service-proxy
+      2 nginx.request | client | nginx | GET /services/backend/api/v2/storefront/cms_pages/api,ads
+      2 nginx.request | client | nginx | GET /api/pages/api,ads
+      2 nginx.request | client | nginx | GET /api/ads

@@ -1,0 +1,21 @@
+NAMESPACE      NAME                                      READY   STATUS      RESTARTS        AGE     IP           NODE                   NOMINATED NODE   READINESS GATES
+default        datadog-agent-6wsw9                       4/4     Running     0               4m33s   10.42.0.86   lima-rancher-desktop   <none>           <none>
+default        datadog-cluster-agent-66bc9dbb59-cvznb    1/1     Running     0               9m27s   10.42.0.73   lima-rancher-desktop   <none>           <none>
+default        datadog-operator-87c6dcd4-dhgzd           1/1     Running     0               9m58s   10.42.0.70   lima-rancher-desktop   <none>           <none>
+fake-traffic   traffic-7b56c768b-jb524                   1/1     Running     0               9m26s   10.42.0.82   lima-rancher-desktop   <none>           <none>
+kube-system    coredns-b665f9f77-gk8d2                   1/1     Running     1 (10h ago)     11h     10.42.0.67   lima-rancher-desktop   <none>           <none>
+kube-system    helm-install-gateway-api-crd-s748j        0/1     Completed   0               11h     <none>       lima-rancher-desktop   <none>           <none>
+kube-system    helm-install-traefik-245pj                0/1     Completed   1 (11h ago)     11h     <none>       lima-rancher-desktop   <none>           <none>
+kube-system    helm-install-traefik-crd-9kvss            0/1     Completed   0               11h     <none>       lima-rancher-desktop   <none>           <none>
+kube-system    local-path-provisioner-56c6584955-hr9mg   1/1     Running     1 (10h ago)     11h     10.42.0.69   lima-rancher-desktop   <none>           <none>
+kube-system    metrics-server-7ff696777f-5bv87           1/1     Running     1 (10h ago)     11h     10.42.0.66   lima-rancher-desktop   <none>           <none>
+kube-system    svclb-traefik-0a0c85bc-wp4q9              2/2     Running     2 (10h ago)     11h     10.42.0.65   lima-rancher-desktop   <none>           <none>
+kube-system    traefik-587fc9b5d6-mq252                  1/1     Running     1 (10h ago)     11h     10.42.0.68   lima-rancher-desktop   <none>           <none>
+storedog       ads-79c6b8cb4b-8dspk                      1/1     Running     0               9m28s   10.42.0.71   lima-rancher-desktop   <none>           <none>
+storedog       backend-5565f994b7-g7nbf                  1/1     Running     0               9m28s   10.42.0.72   lima-rancher-desktop   <none>           <none>
+storedog       discounts-56fbdcbfff-xff7t                1/1     Running     0               9m27s   10.42.0.75   lima-rancher-desktop   <none>           <none>
+storedog       frontend-5484887846-fcqzv                 1/1     Running     2 (2m55s ago)   9m27s   10.42.0.76   lima-rancher-desktop   <none>           <none>
+storedog       postgres-0                                1/1     Running     0               9m26s   10.42.0.83   lima-rancher-desktop   <none>           <none>
+storedog       redis-0                                   1/1     Running     0               9m26s   10.42.0.84   lima-rancher-desktop   <none>           <none>
+storedog       service-proxy-57594955dc-v5dxc            1/1     Running     0               9m27s   10.42.0.77   lima-rancher-desktop   <none>           <none>
+storedog       worker-6d6c4cc657-tdqvv                   1/1     Running     0               9m27s   10.42.0.78   lima-rancher-desktop   <none>           <none>

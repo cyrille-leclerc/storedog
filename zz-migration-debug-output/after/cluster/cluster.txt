@@ -1,0 +1,15 @@
+NAME                        STATUS   ROLES           AGE   VERSION        INTERNAL-IP    EXTERNAL-IP    OS-IMAGE             KERNEL-VERSION           CONTAINER-RUNTIME
+node/lima-rancher-desktop   Ready    control-plane   11h   v1.37.3+k3s1   192.168.5.15   192.168.64.2   Alpine Linux v3.24   6.18.60-0-virt (arm64)   docker://29.9.2
+
+NAME                                      STATUS   AGE
+namespace/cert-manager                    Active   21m
+namespace/default                         Active   11h
+namespace/fake-traffic                    Active   31m
+namespace/kube-node-lease                 Active   11h
+namespace/kube-public                     Active   11h
+namespace/kube-system                     Active   11h
+namespace/opentelemetry-operator-system   Active   21m
+namespace/storedog                        Active   32m
+
+NAME                                               PROVISIONER             RECLAIMPOLICY   VOLUMEBINDINGMODE      ALLOWVOLUMEEXPANSION   AGE
+storageclass.storage.k8s.io/local-path (default)   rancher.io/local-path   Delete          WaitForFirstConsumer   false                  11h

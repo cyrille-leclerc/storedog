@@ -1,0 +1,76 @@
+apiVersion: datadoghq.com/v2alpha1
+kind: DatadogAgent
+metadata:
+  annotations: {}
+  finalizers:
+  - finalizer.agent.datadoghq.com
+  name: datadog
+  namespace: default
+spec:
+  features:
+    clusterChecks:
+      enabled: true
+    eventCollection:
+      collectKubernetesEvents: true
+    kubeStateMetricsCore:
+      enabled: false
+    logCollection:
+      enabled: false
+    orchestratorExplorer:
+      enabled: false
+  global:
+    clusterName: storedog-k8s
+    credentials:
+      apiSecret:
+        keyName: api-key
+        secretName: datadog-secret
+      appSecret:
+        keyName: app-key
+        secretName: datadog-secret
+    kubelet:
+      tlsVerify: false
+    site: datadoghq.eu
+    tags:
+    - env:storedog-skill-k8s
+  override:
+    clusterAgent:
+      env:
+      - name: DD_LOG_FORMAT_JSON
+        value: 'true'
+    nodeAgent:
+      containers:
+        agent:
+          env:
+          - name: DD_ORCHESTRATOR_EXPLORER_KUBELET_CONFIG_CHECK_ENABLED
+            value: 'false'
+          - name: DD_IGNORE_AUTOCONF
+            value: kubernetes_state
+          volumeMounts:
+          - mountPath: /host/etc/kubernetes/pki/etcd
+            name: etcd-certs
+            readOnly: true
+          - mountPath: /etc/datadog-agent/conf.d/etcd.d
+            name: disable-etcd-autoconf
+      env:
+      - name: DD_CLOUD_PROVIDER_METADATA
+        value: '[]'
+      - name: DD_LOG_FORMAT_JSON
+        value: 'true'
+      - name: DD_CONTAINER_EXCLUDE
+        value: name:^<other-project> name:^storedog-skill name:^<image-builder>
+      extraConfd:
+        configDataMap:
+          etcd.yaml: "ad_identifiers:\n  - etcd\ninit_config:\ninstances:\n  - prometheus_url:\
+            \ https://%%host%%:2379/metrics\n    tls_ca_cert: /host/etc/kubernetes/pki/etcd/ca.crt\n\
+            \    tls_cert: /host/etc/kubernetes/pki/etcd/server.crt\n    tls_private_key:\
+            \ /host/etc/kubernetes/pki/etcd/server.key"
+      tolerations:
+      - effect: NoSchedule
+        key: node-role.kubernetes.io/control-plane
+        operator: Exists
+      volumes:
+      - hostPath:
+          path: /etc/kubernetes/pki/etcd
+        name: etcd-certs
+      - emptyDir: {}
+        name: disable-etcd-autoconf

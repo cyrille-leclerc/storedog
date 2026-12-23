@@ -1,0 +1,3 @@
+ads: 4
+discounts: 1
+frontend: 0

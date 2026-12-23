@@ -1,0 +1,182 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  annotations:
+    deployment.kubernetes.io/revision: '1'
+  labels:
+    app: store-frontend-api
+    team: frontend
+  name: frontend
+  namespace: storedog
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 1
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: store-frontend-api
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        ad.datadoghq.com/frontend.logs: '[{"source": "nodejs", "auto_multi_line_detection":
+          true}]'
+      labels:
+        app: store-frontend-api
+        team: frontend
+    spec:
+      containers:
+      - command:
+        - npm
+        - run
+        - prod
+        env:
+        - name: NEXT_PUBLIC_ADS_ROUTE
+          valueFrom:
+            configMapKeyRef:
+              key: NEXT_PUBLIC_ADS_ROUTE
+              name: storedog-config
+        - name: NEXT_PUBLIC_DISCOUNTS_ROUTE
+          valueFrom:
+            configMapKeyRef:
+              key: NEXT_PUBLIC_DISCOUNTS_ROUTE
+              name: storedog-config
+        - name: NEXT_PUBLIC_DBM_ROUTE
+          valueFrom:
+            configMapKeyRef:
+              key: NEXT_PUBLIC_DBM_ROUTE
+              name: storedog-config
+        - name: NEXT_PUBLIC_FRONTEND_API_ROUTE
+          valueFrom:
+            configMapKeyRef:
+              key: NEXT_PUBLIC_FRONTEND_API_ROUTE
+              name: storedog-config
+        - name: NEXT_PUBLIC_SPREE_API_HOST
+          valueFrom:
+            configMapKeyRef:
+              key: NEXT_PUBLIC_SPREE_API_HOST
+              name: storedog-config
+        - name: NEXT_PUBLIC_SPREE_CLIENT_HOST
+          valueFrom:
+            configMapKeyRef:
+              key: NEXT_PUBLIC_SPREE_CLIENT_HOST
+              name: storedog-config
+        - name: NEXT_PUBLIC_SPREE_IMAGE_HOST
+          valueFrom:
+            configMapKeyRef:
+              key: NEXT_PUBLIC_SPREE_IMAGE_HOST
+              name: storedog-config
+        - name: NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN
+          valueFrom:
+            configMapKeyRef:
+              key: NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN
+              name: storedog-config
+        - name: NEXT_PUBLIC_DD_VERSION_FRONTEND
+          valueFrom:
+            configMapKeyRef:
+              key: NEXT_PUBLIC_DD_VERSION_FRONTEND
+              name: storedog-config
+        - name: NEXT_PUBLIC_DD_ENV
+          valueFrom:
+            configMapKeyRef:
+              key: DD_ENV
+              name: storedog-config
+        - name: NEXT_PUBLIC_DD_APPLICATION_ID
+          valueFrom:
+            secretKeyRef:
+              key: dd_application_id
+              name: datadog-secret
+        - name: NEXT_PUBLIC_DD_CLIENT_TOKEN
+          valueFrom:
+            secretKeyRef:
+              key: dd_client_token
+              name: datadog-secret
+        - name: DD_ENV
+          valueFrom:
+            configMapKeyRef:
+              key: DD_ENV
+              name: storedog-config
+        - name: DD_SERVICE
+          value: store-frontend-api
+        - name: DD_VERSION
+          valueFrom:
+            configMapKeyRef:
+              key: NEXT_PUBLIC_DD_VERSION_FRONTEND
+              name: storedog-config
+        - name: DD_RUNTIME_METRICS_ENABLED
+          value: 'true'
+        - name: DD_PROFILING_ENABLED
+          value: 'true'
+        - name: DD_PROFILING_ALLOCATION_ENABLED
+          value: 'true'
+        - name: DD_PROFILING_TIMELINE_ENABLED
+          value: 'true'
+        image: storedog-dryrun/frontend:base
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          failureThreshold: 5
+          httpGet:
+            path: /
+            port: 3000
+            scheme: HTTP
+          initialDelaySeconds: 40
+          periodSeconds: 30
+          successThreshold: 1
+          timeoutSeconds: 1
+        name: frontend
+        ports:
+        - containerPort: 3000
+          protocol: TCP
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /
+            port: 3000
+            scheme: HTTP
+          initialDelaySeconds: 30
+          periodSeconds: 20
+          successThreshold: 1
+          timeoutSeconds: 5
+        resources:
+          limits:
+            memory: 2Gi
+          requests:
+            cpu: 100m
+            memory: 256Mi
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /var/run/datadog
+          name: apmsocketpath
+        - mountPath: /app/featureFlags.config.json
+          name: feature-flags-config
+          subPath: featureFlags.config.json
+      dnsPolicy: ClusterFirst
+      initContainers:
+      - command:
+        - sh
+        - -c
+        - until nc -z backend 4000; do echo waiting for backend; sleep 2; done;
+        image: busybox:1.37.0
+        imagePullPolicy: IfNotPresent
+        name: wait-for-backend
+        resources: {}
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 30
+      volumes:
+      - hostPath:
+          path: /var/run/datadog/
+          type: ''
+        name: apmsocketpath
+      - configMap:
+          defaultMode: 420
+          name: feature-flags-config
+        name: feature-flags-config

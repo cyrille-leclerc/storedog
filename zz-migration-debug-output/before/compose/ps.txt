@@ -1,0 +1,11 @@
+SERVICE         IMAGE                                 STATUS
+ads             storedog-dryrun/ads-java:base         Up About a minute
+backend         storedog-dryrun/backend:base          Up About a minute
+dd-agent        registry.datadoghq.com/agent:latest   Up About a minute (healthy)
+discounts       storedog-dryrun/discounts:base        Up About a minute
+frontend        storedog-dryrun/frontend:base         Up About a minute
+postgres        storedog-dryrun/postgres:base         Up About a minute (healthy)
+redis           redis:6.2-alpine                      Up About a minute
+service-proxy   storedog-dryrun/nginx:base            Up About a minute
+traffic         curlimages/curl:8.17.0                Up About a minute
+worker          storedog-dryrun/backend:base          Up About a minute

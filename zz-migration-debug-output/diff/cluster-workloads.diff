@@ -1,0 +1,523 @@
+diff -ru before/cluster/workloads/ads.yaml after/cluster/workloads/ads.yaml
+--- before/cluster/workloads/ads.yaml	2026-12-23 11:06:11
++++ after/cluster/workloads/ads.yaml	2026-12-23 11:06:11
+@@ -2,7 +2,7 @@
+ kind: Deployment
+ metadata:
+   annotations:
+-    deployment.kubernetes.io/revision: '1'
++    deployment.kubernetes.io/revision: '2'
+   labels:
+     app: store-ads
+     team: advertisements
+@@ -24,8 +24,17 @@
+     metadata:
+       annotations:
+         ad.datadoghq.com/ads.logs: '[{"source": "java"}]'
++        resource.opentelemetry.io/datadog.log.source: java
++        resource.opentelemetry.io/deployment.environment.name: storedog-skill-k8s
++        resource.opentelemetry.io/k8s.cluster.name: storedog-k8s
++        resource.opentelemetry.io/service.name: store-ads
++        resource.opentelemetry.io/service.version: 1.0.0
+       labels:
++        admission.datadoghq.com/enabled: 'false'
+         app: store-ads
++        tags.datadoghq.com/env: storedog-skill-k8s
++        tags.datadoghq.com/service: store-ads
++        tags.datadoghq.com/version: 1.0.0
+         team: advertisements
+     spec:
+       containers:
+@@ -47,13 +56,19 @@
+               name: storedog-config
+         - name: DD_ENV
+           valueFrom:
+-            configMapKeyRef:
+-              key: DD_ENV
+-              name: storedog-config
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.labels['tags.datadoghq.com/env']
+         - name: DD_SERVICE
+-          value: store-ads
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.labels['tags.datadoghq.com/service']
+         - name: DD_VERSION
+-          value: 1.0.0
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.labels['tags.datadoghq.com/version']
+         - name: DD_RUNTIME_METRICS_ENABLED
+           value: 'true'
+         - name: DD_PROFILING_ENABLED
+@@ -62,7 +77,71 @@
+           value: 'true'
+         - name: DD_PROFILING_TIMELINE_ENABLED
+           value: 'true'
+-        image: storedog-dryrun/ads-java:base
++        - name: OTEL_EXPORTER_OTLP_ENDPOINT
++          value: http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318
++        - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
++          value: delta
++        - name: OTEL_SEMCONV_STABILITY_OPT_IN
++          value: http,database,rpc,messaging
++        - name: OTEL_SERVICE_NAME
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
++        - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
++        - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
++        - name: OTEL_RESOURCE_ATTRIBUTES_K8S_CLUSTER_NAME
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.annotations['resource.opentelemetry.io/k8s.cluster.name']
++        - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.namespace
++        - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.name
++        - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.uid
++        - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: spec.nodeName
++        - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME
++          value: ads
++        - name: OTEL_RESOURCE_ATTRIBUTES
++          value: service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION),deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.cluster.name=$(OTEL_RESOURCE_ATTRIBUTES_K8S_CLUSTER_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME)
++        - name: OTEL_TRACES_EXPORTER
++          value: otlp
++        - name: DD_TRACE_OTEL_ENABLED
++          value: 'true'
++        - name: DD_METRICS_OTEL_ENABLED
++          value: 'true'
++        - name: DD_TRACE_OTEL_SEMANTICS_ENABLED
++          value: 'true'
++        - name: DD_LOGS_INJECTION
++          value: 'true'
++        - name: DD_LOGS_OTEL_ENABLED
++          value: 'true'
++        - name: OTEL_TRACES_SPAN_METRICS_ENABLED
++          value: 'false'
++        image: storedog-dryrun/ads-java:ddot
+         imagePullPolicy: IfNotPresent
+         name: ads
+         ports:
+diff -ru before/cluster/workloads/backend.yaml after/cluster/workloads/backend.yaml
+--- before/cluster/workloads/backend.yaml	2026-12-23 11:06:11
++++ after/cluster/workloads/backend.yaml	2026-12-23 11:06:11
+@@ -2,7 +2,7 @@
+ kind: Deployment
+ metadata:
+   annotations:
+-    deployment.kubernetes.io/revision: '1'
++    deployment.kubernetes.io/revision: '2'
+   labels:
+     app: store-backend
+     team: backend
+@@ -25,6 +25,9 @@
+       annotations:
+         ad.datadoghq.com/backend.logs: '[{"source": "ruby", "auto_multi_line_detection":
+           true}]'
++        resource.opentelemetry.io/datadog.log.source: ruby
++        resource.opentelemetry.io/service.name: store-backend
++        resource.opentelemetry.io/service.version: 1.0.0
+       labels:
+         app: store-backend
+         team: backend
+@@ -88,7 +91,7 @@
+           value: 'true'
+         - name: DD_PROFILING_TIMELINE_ENABLED
+           value: 'true'
+-        image: storedog-dryrun/backend:base
++        image: storedog-dryrun/backend:ddot
+         imagePullPolicy: IfNotPresent
+         name: backend
+         ports:
+diff -ru before/cluster/workloads/discounts.yaml after/cluster/workloads/discounts.yaml
+--- before/cluster/workloads/discounts.yaml	2026-12-23 11:06:11
++++ after/cluster/workloads/discounts.yaml	2026-12-23 11:06:11
+@@ -2,7 +2,7 @@
+ kind: Deployment
+ metadata:
+   annotations:
+-    deployment.kubernetes.io/revision: '1'
++    deployment.kubernetes.io/revision: '3'
+   labels:
+     app: store-discounts
+     team: discounts
+@@ -24,8 +24,18 @@
+     metadata:
+       annotations:
+         ad.datadoghq.com/discounts.logs: '[{"source": "python"}]'
++        kubectl.kubernetes.io/restartedAt: '2026-12-23T10:43:29+01:00'
++        resource.opentelemetry.io/datadog.log.source: python
++        resource.opentelemetry.io/deployment.environment.name: storedog-skill-k8s
++        resource.opentelemetry.io/k8s.cluster.name: storedog-k8s
++        resource.opentelemetry.io/service.name: store-discounts
++        resource.opentelemetry.io/service.version: 1.0.0
+       labels:
++        admission.datadoghq.com/enabled: 'false'
+         app: store-discounts
++        tags.datadoghq.com/env: storedog-skill-k8s
++        tags.datadoghq.com/service: store-discounts
++        tags.datadoghq.com/version: 1.0.0
+         team: discounts
+     spec:
+       containers:
+@@ -47,13 +57,19 @@
+               name: storedog-config
+         - name: DD_ENV
+           valueFrom:
+-            configMapKeyRef:
+-              key: DD_ENV
+-              name: storedog-config
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.labels['tags.datadoghq.com/env']
+         - name: DD_SERVICE
+-          value: store-discounts
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.labels['tags.datadoghq.com/service']
+         - name: DD_VERSION
+-          value: 1.0.0
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.labels['tags.datadoghq.com/version']
+         - name: DD_RUNTIME_METRICS_ENABLED
+           value: 'true'
+         - name: DD_PROFILING_ENABLED
+@@ -62,7 +78,73 @@
+           value: 'true'
+         - name: DD_PROFILING_TIMELINE_ENABLED
+           value: 'true'
+-        image: storedog-dryrun/discounts:base
++        - name: OTEL_EXPORTER_OTLP_ENDPOINT
++          value: http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318
++        - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
++          value: delta
++        - name: OTEL_SEMCONV_STABILITY_OPT_IN
++          value: http,database,rpc,messaging
++        - name: OTEL_SERVICE_NAME
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
++        - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
++        - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
++        - name: OTEL_RESOURCE_ATTRIBUTES_K8S_CLUSTER_NAME
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.annotations['resource.opentelemetry.io/k8s.cluster.name']
++        - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.namespace
++        - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.name
++        - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.uid
++        - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: spec.nodeName
++        - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME
++          value: discounts
++        - name: OTEL_RESOURCE_ATTRIBUTES
++          value: service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION),deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.cluster.name=$(OTEL_RESOURCE_ATTRIBUTES_K8S_CLUSTER_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME)
++        - name: OTEL_TRACES_EXPORTER
++          value: otlp
++        - name: DD_TRACE_OTEL_ENABLED
++          value: 'true'
++        - name: DD_METRICS_OTEL_ENABLED
++          value: 'true'
++        - name: DD_TRACE_OTEL_SEMANTICS_ENABLED
++          value: 'true'
++        - name: DD_LOGS_INJECTION
++          value: 'true'
++        - name: DD_LOGS_OTEL_ENABLED
++          value: 'false'
++        - name: OTEL_TRACES_SPAN_METRICS_ENABLED
++          value: 'false'
++        - name: DD_TRACE_STATS_COMPUTATION_ENABLED
++          value: 'false'
++        image: storedog-dryrun/discounts:ddot
+         imagePullPolicy: IfNotPresent
+         name: discounts
+         ports:
+diff -ru before/cluster/workloads/frontend.yaml after/cluster/workloads/frontend.yaml
+--- before/cluster/workloads/frontend.yaml	2026-12-23 11:06:11
++++ after/cluster/workloads/frontend.yaml	2026-12-23 11:06:11
+@@ -2,7 +2,7 @@
+ kind: Deployment
+ metadata:
+   annotations:
+-    deployment.kubernetes.io/revision: '1'
++    deployment.kubernetes.io/revision: '2'
+   labels:
+     app: store-frontend-api
+     team: frontend
+@@ -25,8 +25,17 @@
+       annotations:
+         ad.datadoghq.com/frontend.logs: '[{"source": "nodejs", "auto_multi_line_detection":
+           true}]'
++        resource.opentelemetry.io/datadog.log.source: nodejs
++        resource.opentelemetry.io/deployment.environment.name: storedog-skill-k8s
++        resource.opentelemetry.io/k8s.cluster.name: storedog-k8s
++        resource.opentelemetry.io/service.name: store-frontend-api
++        resource.opentelemetry.io/service.version: 1.0.0
+       labels:
++        admission.datadoghq.com/enabled: 'false'
+         app: store-frontend-api
++        tags.datadoghq.com/env: storedog-skill-k8s
++        tags.datadoghq.com/service: store-frontend-api
++        tags.datadoghq.com/version: 1.0.0
+         team: frontend
+     spec:
+       containers:
+@@ -97,16 +106,19 @@
+               name: datadog-secret
+         - name: DD_ENV
+           valueFrom:
+-            configMapKeyRef:
+-              key: DD_ENV
+-              name: storedog-config
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.labels['tags.datadoghq.com/env']
+         - name: DD_SERVICE
+-          value: store-frontend-api
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.labels['tags.datadoghq.com/service']
+         - name: DD_VERSION
+           valueFrom:
+-            configMapKeyRef:
+-              key: NEXT_PUBLIC_DD_VERSION_FRONTEND
+-              name: storedog-config
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.labels['tags.datadoghq.com/version']
+         - name: DD_RUNTIME_METRICS_ENABLED
+           value: 'true'
+         - name: DD_PROFILING_ENABLED
+@@ -115,7 +127,71 @@
+           value: 'true'
+         - name: DD_PROFILING_TIMELINE_ENABLED
+           value: 'true'
+-        image: storedog-dryrun/frontend:base
++        - name: OTEL_EXPORTER_OTLP_ENDPOINT
++          value: http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318
++        - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
++          value: delta
++        - name: OTEL_SEMCONV_STABILITY_OPT_IN
++          value: http,database,rpc,messaging
++        - name: OTEL_SERVICE_NAME
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
++        - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
++        - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
++        - name: OTEL_RESOURCE_ATTRIBUTES_K8S_CLUSTER_NAME
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.annotations['resource.opentelemetry.io/k8s.cluster.name']
++        - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.namespace
++        - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.name
++        - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: metadata.uid
++        - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
++          valueFrom:
++            fieldRef:
++              apiVersion: v1
++              fieldPath: spec.nodeName
++        - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME
++          value: frontend
++        - name: OTEL_RESOURCE_ATTRIBUTES
++          value: service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION),deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.cluster.name=$(OTEL_RESOURCE_ATTRIBUTES_K8S_CLUSTER_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME)
++        - name: OTEL_TRACES_EXPORTER
++          value: otlp
++        - name: DD_TRACE_OTEL_ENABLED
++          value: 'true'
++        - name: DD_METRICS_OTEL_ENABLED
++          value: 'true'
++        - name: DD_TRACE_OTEL_SEMANTICS_ENABLED
++          value: 'true'
++        - name: DD_LOGS_INJECTION
++          value: 'true'
++        - name: DD_LOGS_OTEL_ENABLED
++          value: 'false'
++        - name: OTEL_TRACES_SPAN_METRICS_ENABLED
++          value: 'false'
++        image: storedog-dryrun/frontend:ddot
+         imagePullPolicy: IfNotPresent
+         livenessProbe:
+           failureThreshold: 5
+diff -ru before/cluster/workloads/postgres.yaml after/cluster/workloads/postgres.yaml
+--- before/cluster/workloads/postgres.yaml	2026-12-23 11:06:11
++++ after/cluster/workloads/postgres.yaml	2026-12-23 11:06:11
+@@ -28,6 +28,9 @@
+           :\"datadog\", \"password\":\"datadog\"}]\n  }\n}\n"
+         ad.datadoghq.com/postgres.logs: '[{"source": "postgresql", "auto_multi_line_detection":
+           true}]'
++        resource.opentelemetry.io/datadog.log.source: postgresql
++        resource.opentelemetry.io/service.name: store-db
++        resource.opentelemetry.io/service.version: '15.0'
+       labels:
+         app: store-db
+         tags.datadoghq.com/service: store-db
+@@ -46,7 +49,7 @@
+             secretKeyRef:
+               key: POSTGRES_PASSWORD
+               name: storedog-secrets
+-        image: storedog-dryrun/postgres:base
++        image: storedog-dryrun/postgres:ddot
+         imagePullPolicy: IfNotPresent
+         name: postgres
+         ports:
+diff -ru before/cluster/workloads/redis.yaml after/cluster/workloads/redis.yaml
+--- before/cluster/workloads/redis.yaml	2026-12-23 11:06:11
++++ after/cluster/workloads/redis.yaml	2026-12-23 11:06:11
+@@ -26,6 +26,9 @@
+         ad.datadoghq.com/redis.checks: "{\n  \"redisdb\": {\n  \"init_config\": {},\n\
+           \  \"instances\": [{\"host\":\"%%host%%\", \"port\":6379}]\n  }\n}\n"
+         ad.datadoghq.com/redis.logs: '[{"source": "redis"}]'
++        resource.opentelemetry.io/datadog.log.source: redis
++        resource.opentelemetry.io/service.name: redis
++        resource.opentelemetry.io/service.version: '6.2'
+       labels:
+         app: redis
+         tags.datadoghq.com/service: redis
+diff -ru before/cluster/workloads/service-proxy.yaml after/cluster/workloads/service-proxy.yaml
+--- before/cluster/workloads/service-proxy.yaml	2026-12-23 11:06:11
++++ after/cluster/workloads/service-proxy.yaml	2026-12-23 11:06:11
+@@ -2,7 +2,7 @@
+ kind: Deployment
+ metadata:
+   annotations:
+-    deployment.kubernetes.io/revision: '1'
++    deployment.kubernetes.io/revision: '3'
+   labels:
+     app: service-proxy
+     tags.datadoghq.com/service: service-proxy
+@@ -29,6 +29,9 @@
+           : {},\n    \"instances\": [{\"nginx_status_url\": \"http://%%host%%:81/nginx_status/\"\
+           }]\n  }\n}\n"
+         ad.datadoghq.com/service-proxy.logs: '[{"source": "nginx"}]'
++        resource.opentelemetry.io/datadog.log.source: nginx
++        resource.opentelemetry.io/service.name: service-proxy
++        resource.opentelemetry.io/service.version: 1.28.0
+       labels:
+         app: service-proxy
+         tags.datadoghq.com/service: service-proxy
+@@ -50,9 +53,13 @@
+           value: service-proxy
+         - name: DD_VERSION
+           value: 1.28.0
++        - name: DD_TRACE_SAMPLE_RATE
++          value: '1'
++        - name: DD_TRACE_RATE_LIMIT
++          value: '100000'
+         - name: DD_TRACE_AGENT_URL
+           value: unix:///var/run/datadog/apm.socket
+-        image: storedog-dryrun/nginx:base
++        image: storedog-dryrun/nginx:ddot
+         imagePullPolicy: IfNotPresent
+         name: service-proxy
+         ports:
+diff -ru before/cluster/workloads/worker.yaml after/cluster/workloads/worker.yaml
+--- before/cluster/workloads/worker.yaml	2026-12-23 11:06:11
++++ after/cluster/workloads/worker.yaml	2026-12-23 11:06:11
+@@ -2,7 +2,7 @@
+ kind: Deployment
+ metadata:
+   annotations:
+-    deployment.kubernetes.io/revision: '1'
++    deployment.kubernetes.io/revision: '2'
+   labels:
+     app: store-worker
+     team: backend
+@@ -25,6 +25,9 @@
+       annotations:
+         ad.datadoghq.com/worker.logs: '[{"source": "ruby", "auto_multi_line_detection":
+           true}]'
++        resource.opentelemetry.io/datadog.log.source: ruby
++        resource.opentelemetry.io/service.name: store-worker
++        resource.opentelemetry.io/service.version: 1.0.0
+       labels:
+         app: store-worker
+         team: backend
+@@ -91,7 +94,7 @@
+           value: 'true'
+         - name: DD_PROFILING_TIMELINE_ENABLED
+           value: 'true'
+-        image: storedog-dryrun/backend:base
++        image: storedog-dryrun/backend:ddot
+         imagePullPolicy: IfNotPresent
+         name: worker
+         resources:

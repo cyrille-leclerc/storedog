@@ -1,0 +1,28 @@
+NAMESPACE                       NAME                                                              READY   STATUS      RESTARTS      AGE    IP            NODE                   NOMINATED NODE   READINESS GATES
+cert-manager                    cert-manager-bc8ddc9f6-xzlcz                                      1/1     Running     0             21m    10.42.0.90    lima-rancher-desktop   <none>           <none>
+cert-manager                    cert-manager-cainjector-557444dc8d-vhgvn                          1/1     Running     0             21m    10.42.0.89    lima-rancher-desktop   <none>           <none>
+cert-manager                    cert-manager-webhook-bf7f8b575-wp6qm                              1/1     Running     0             21m    10.42.0.88    lima-rancher-desktop   <none>           <none>
+default                         datadog-agent-qwqdz                                               4/4     Running     0             18m    10.42.0.98    lima-rancher-desktop   <none>           <none>
+default                         datadog-cluster-agent-7b5f5df966-jmdfg                            1/1     Running     0             18m    10.42.0.97    lima-rancher-desktop   <none>           <none>
+default                         datadog-operator-87c6dcd4-dhgzd                                   1/1     Running     0             32m    10.42.0.70    lima-rancher-desktop   <none>           <none>
+fake-traffic                    traffic-7b56c768b-jb524                                           1/1     Running     0             31m    10.42.0.82    lima-rancher-desktop   <none>           <none>
+kube-system                     coredns-b665f9f77-gk8d2                                           1/1     Running     1 (11h ago)   11h    10.42.0.67    lima-rancher-desktop   <none>           <none>
+kube-system                     helm-install-gateway-api-crd-s748j                                0/1     Completed   0             11h    <none>        lima-rancher-desktop   <none>           <none>
+kube-system                     helm-install-traefik-245pj                                        0/1     Completed   1 (11h ago)   11h    <none>        lima-rancher-desktop   <none>           <none>
+kube-system                     helm-install-traefik-crd-9kvss                                    0/1     Completed   0             11h    <none>        lima-rancher-desktop   <none>           <none>
+kube-system                     local-path-provisioner-56c6584955-hr9mg                           1/1     Running     1 (11h ago)   11h    10.42.0.69    lima-rancher-desktop   <none>           <none>
+kube-system                     metrics-server-7ff696777f-5bv87                                   1/1     Running     1 (11h ago)   11h    10.42.0.66    lima-rancher-desktop   <none>           <none>
+kube-system                     svclb-traefik-0a0c85bc-wp4q9                                      2/2     Running     2 (11h ago)   11h    10.42.0.65    lima-rancher-desktop   <none>           <none>
+kube-system                     traefik-587fc9b5d6-mq252                                          1/1     Running     1 (11h ago)   11h    10.42.0.68    lima-rancher-desktop   <none>           <none>
+opentelemetry-operator-system   kube-state-metrics-75d6fbc8cc-kff6q                               1/1     Running     0             18m    10.42.0.92    lima-rancher-desktop   <none>           <none>
+opentelemetry-operator-system   opentelemetry-kube-stack-cluster-collector-59799bf8f9-jvz2h       1/1     Running     0             15m    10.42.0.103   lima-rancher-desktop   <none>           <none>
+opentelemetry-operator-system   opentelemetry-kube-stack-daemon-collector-98s5h                   1/1     Running     0             11m    10.42.0.112   lima-rancher-desktop   <none>           <none>
+opentelemetry-operator-system   opentelemetry-kube-stack-opentelemetry-operator-7c8bb6cbf58sxxf   1/1     Running     0             18m    10.42.0.93    lima-rancher-desktop   <none>           <none>
+storedog                        ads-867467fd7c-79nxc                                              1/1     Running     0             18m    10.42.0.99    lima-rancher-desktop   <none>           <none>
+storedog                        backend-54bcb8f7fd-gz285                                          1/1     Running     0             15m    10.42.0.105   lima-rancher-desktop   <none>           <none>
+storedog                        discounts-dbd5996b6-qz97d                                         1/1     Running     0             17m    10.42.0.100   lima-rancher-desktop   <none>           <none>
+storedog                        frontend-6ff6f799-wbmvb                                           1/1     Running     0             17m    10.42.0.102   lima-rancher-desktop   <none>           <none>
+storedog                        postgres-0                                                        1/1     Running     0             15m    10.42.0.107   lima-rancher-desktop   <none>           <none>
+storedog                        redis-0                                                           1/1     Running     0             15m    10.42.0.108   lima-rancher-desktop   <none>           <none>
+storedog                        service-proxy-844f4cf995-8mxbj                                    1/1     Running     0             2m2s   10.42.0.113   lima-rancher-desktop   <none>           <none>
+storedog                        worker-64988f6f56-bxqjc                                           1/1     Running     0             15m    10.42.0.106   lima-rancher-desktop   <none>           <none>

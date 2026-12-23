@@ -1,0 +1,91 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  annotations:
+    deployment.kubernetes.io/revision: '3'
+  labels:
+    app: service-proxy
+    tags.datadoghq.com/service: service-proxy
+    tags.datadoghq.com/version: 1.28.0
+    team: edge
+  name: service-proxy
+  namespace: storedog
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 1
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: service-proxy
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        ad.datadoghq.com/service-proxy.checks: "{\n  \"nginx\": {\n    \"init_config\"\
+          : {},\n    \"instances\": [{\"nginx_status_url\": \"http://%%host%%:81/nginx_status/\"\
+          }]\n  }\n}\n"
+        ad.datadoghq.com/service-proxy.logs: '[{"source": "nginx"}]'
+        resource.opentelemetry.io/datadog.log.source: nginx
+        resource.opentelemetry.io/service.name: service-proxy
+        resource.opentelemetry.io/service.version: 1.28.0
+      labels:
+        app: service-proxy
+        tags.datadoghq.com/service: service-proxy
+        tags.datadoghq.com/version: 1.28.0
+        team: edge
+    spec:
+      containers:
+      - env:
+        - name: NGINX_RESOLVER
+          value: kube-dns.kube-system.svc.cluster.local
+        - name: ENABLE_SSL
+          value: 'false'
+        - name: DD_ENV
+          valueFrom:
+            configMapKeyRef:
+              key: DD_ENV
+              name: storedog-config
+        - name: DD_SERVICE
+          value: service-proxy
+        - name: DD_VERSION
+          value: 1.28.0
+        - name: DD_TRACE_SAMPLE_RATE
+          value: '1'
+        - name: DD_TRACE_RATE_LIMIT
+          value: '100000'
+        - name: DD_TRACE_AGENT_URL
+          value: unix:///var/run/datadog/apm.socket
+        image: storedog-dryrun/nginx:ddot
+        imagePullPolicy: IfNotPresent
+        name: service-proxy
+        ports:
+        - containerPort: 80
+          protocol: TCP
+        - containerPort: 443
+          protocol: TCP
+        resources:
+          limits:
+            cpu: 200m
+            memory: 256Mi
+          requests:
+            cpu: 100m
+            memory: 128Mi
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /var/run/datadog
+          name: apmsocketpath
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 30
+      volumes:
+      - hostPath:
+          path: /var/run/datadog/
+          type: ''
+        name: apmsocketpath

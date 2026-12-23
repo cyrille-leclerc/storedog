@@ -1,0 +1,350 @@
+--- reference/values.yaml
++++ k8s-manifests/opentelemetry/values.yaml
+@@ -1,13 +1,17 @@
+-# Generated from ../values.yaml.tmpl by "make generate" in the parent folder: don't edit this file.
+-# Edit values.yaml.tmpl, then run "make generate" to regenerate upstream/values.yaml, ddot/values.yaml, and the
+-# rendered examples.
++# Values of the opentelemetry-kube-stack Helm chart 0.29.0: the DDOT Collector as a DaemonSet (OTLP, pod logs, host and
++# container metrics) and as a Deployment (Kubernetes objects and state). Copied from the reference values, without the
++# sections that Storedog doesn't use (Instrumentation, host profiler):
++# https://github.com/DataDog/opentelemetry-examples/blob/e128a162aad660db8b8349c821ba69c0bd42a78d/guides/kubernetes/configuration/opentelemetry-kube-stack/ddot/values.yaml
++# Render it with envsubst '${DD_ENV} ${K8S_CLUSTER_NAME}': a bare envsubst also empties the ${env:...} references.
++# DIFF: marks the lines that differ from the reference.
+ clusterName: ""
+ 
+ resourceAttributes:
+   # Set the environment of this cluster. With resourceAttributesAction: insert, this value is a default: the
+   # OpenTelemetry Collectors keep the deployment.environment.name that workloads set
+   # themselves (ADAPT-EXISTING-CONFIG.md, C-11 and S-11).
+-  deployment.environment.name: production
++  deployment.environment.name: ${DD_ENV} # DIFF: from DD_ENV
++  k8s.cluster.name: ${K8S_CLUSTER_NAME} # DIFF: same as spec.global.clusterName of the Datadog Agent (C-10)
+ # Apply resourceAttributes with action: insert. The chart's default, upsert, overwrites the values that the telemetry
+ # already has.
+ resourceAttributesAction: insert
+@@ -345,6 +349,11 @@
+       # ddflare (only used by the Agent's flare in connected mode).
+       - name: DD_OTELCOLLECTOR_CONVERTER_FEATURES
+         value: "infraattributes,pprof,zpages"
++      # DIFF: the tagger of infraattributes reads the pods of the node from the kubelet, and doesn't find its address
++      - name: DD_KUBERNETES_KUBELET_HOST
++        valueFrom:
++          fieldRef:
++            fieldPath: status.hostIP
+ 
+     # Chart's daemon defaults set lower limits; raise to match defaultCRConfig.
+     resources:
+@@ -382,7 +391,7 @@
+       receivers:
+         file_log:
+           start_at: beginning
+-          # Parse the JSON logs of the Datadog Agent and Operator, in the datadog namespace (see datadog-agent.yaml).
++          # Parse the JSON logs of the Datadog Agent and Operator, in the default namespace (see datadog-agent.yaml). DIFF: namespace
+           # The operators only apply to that namespace: they do nothing without the Datadog Agent.
+           # FIXME the Agent's JMXFetch lines are wrapped as {"msg": "<yyyy-MM-dd HH:mm:ss> UTC | JMX |
+           # <LEVEL> | ..."} without a level field: their level would need a `regex_parser` on the
+@@ -394,7 +403,7 @@
+               max_log_size: 102400
+             - type: json_parser
+               id: datadog-json-parser
+-              if: 'resource["k8s.namespace.name"] == "datadog" and body matches "^\\s*\\{"'
++              if: 'resource["k8s.namespace.name"] == "default" and body matches "^\\s*\\{"'
+               parse_from: body
+               parse_to: attributes.datadog_log
+               severity:
+@@ -623,293 +632,7 @@
+               - cumulative_to_delta
+               - delta_to_rate/cadvisor
+             exporters: [datadog/exporter]
+-  # Datadog's distribution of the OpenTelemetry eBPF profiler
+-  # see https://github.com/DataDog/datadog-agent/blob/main/cmd/host-profiler/deploy/README.md
+-  host-profiler:
+-    enabled: false
+-    suffix: host-profiler
+-    # Recommended: run as a DaemonSet to collect profiles from every supported node
+-    # and provide a cluster-wide view.
+-    mode: daemonset
+-
+-    # The ddot-ebpf image is a dedicated distribution: its binary may not
+-    # include the shared defaultCRConfig components. Isolation keeps the shared
+-    # config, presets, and targetAllocator from being merged into this collector.
+-    inheritDefaultCRConfig: false
+-
+-    image:
+-      repository: datadog/ddot-ebpf
+-      tag: 7.86.0
+-
+-    env:
+-      - name: DD_API_KEY
+-        valueFrom:
+-          secretKeyRef:
+-            name: datadog-secret
+-            key: api-key
+-      - name: DD_SITE # e.g. datadoghq.com, us3.datadoghq.com, datadoghq.eu. Defaults to datadoghq.com.
+-        valueFrom:
+-          secretKeyRef:
+-            name: datadog-secret
+-            key: dd-site
+-            optional: true
+-
+-    # Enable the chart integrations the Host Profiler relies on. The profiling
+-    # preset configures host-level profiling settings such as hostPID and the
+-    # profile receiver wiring; kubernetesAttributes adds Kubernetes metadata.
+-    presets:
+-      profiling:
+-        enabled: true
+-      kubernetesAttributes:
+-        enabled: true
+-        extractAllPodLabels: true
+-
+-    # Required Linux capabilities for host-wide eBPF profiling.
+-    # The container is not privileged and drops all default capabilities.
+-    securityContext:
+-      privileged: false
+-      readOnlyRootFilesystem: true
+-      allowPrivilegeEscalation: false
+-      # Keep AppArmor unconfined so it does not block cross-process access.
+-      appArmorProfile:
+-        type: Unconfined
+-      # Use spc_t, or an equivalent type, here and in the init container.
+-      seLinuxOptions:
+-        type: spc_t
+-      capabilities:
+-        add:
+-          - BPF
+-          - PERFMON
+-          - SYS_PTRACE
+-          - SYS_RESOURCE
+-          - DAC_READ_SEARCH
+-          - SYSLOG
+-          - CHECKPOINT_RESTORE
+-          - IPC_LOCK
+-        drop:
+-          - ALL
+-      seccompProfile:
+-        type: Localhost
+-        localhostProfile: host-profiler.json
+ 
+-    # Install the seccomp profile from the Host Profiler image onto each node.
+-    # The main container references this profile through securityContext.seccompProfile.
+-    initContainers:
+-      - name: seccomp-installer
+-        image: "{{ .collector.image.repository }}:{{ .collector.image.tag }}"
+-        command:
+-          - cp
+-          - /etc/dd-host-profiler/seccomp.json
+-          - /host/var/lib/kubelet/seccomp/host-profiler.json
+-        securityContext:
+-          allowPrivilegeEscalation: false
+-          readOnlyRootFilesystem: true
+-          appArmorProfile:
+-            type: Unconfined
+-          seLinuxOptions:
+-            type: spc_t
+-          capabilities:
+-            drop:
+-              - ALL
+-        volumeMounts:
+-          - name: host-seccomp
+-            mountPath: /host/var/lib/kubelet/seccomp
+-
+-    # Resource defaults for the Host Profiler container. Explicit zero requests avoid
+-    # reserving CPU or memory on every node, while limits cap runaway usage. Set
+-    # nonzero requests if your cluster policy requires them or you want reserved capacity.
+-    # Increase the memory limit if the Host Profiler uploads debug symbols for large binaries.
+-    resources:
+-      requests:
+-        cpu: "0"
+-        memory: "0"
+-      limits:
+-        cpu: "500m"
+-        memory: "1Gi"
+-
+-    volumeMounts:
+-      # /tmp is required because the container uses a read-only root filesystem.
+-      - name: tmpdir
+-        mountPath: /tmp
+-
+-    volumes:
+-      - name: tmpdir
+-        emptyDir: {}
+-      # Host path where kubelet reads Localhost seccomp profiles.
+-      - name: host-seccomp
+-        hostPath:
+-          path: /var/lib/kubelet/seccomp
+-          type: DirectoryOrCreate
+-
+-    config:
+-      extensions:
+-        health_check:
+-          endpoint: "[${env:OTEL_K8S_POD_IP}]:13133"
+-
+-      receivers:
+-        # OTLP receiver for collector self-telemetry metrics forwarded to Datadog.
+-        otlp:
+-          protocols:
+-            grpc: {}
+-            http: {}
+-        # Host Profiler receiver.
+-        profiling:
+-          symbol_uploader:
+-            enabled: true
+-            symbol_endpoints:
+-              - site: ${env:DD_SITE:-datadoghq.com}
+-                api_key: ${env:DD_API_KEY}
+-
+-      exporters:
+-        # Export profiles and metrics to Datadog through OTLP HTTP.
+-        otlp_http:
+-          endpoint: https://otlp.${env:DD_SITE:-datadoghq.com}
+-          headers:
+-            dd-api-key: ${env:DD_API_KEY}
+-
+-      service:
+-        extensions: [health_check]
+-        pipelines:
+-          # The Helm chart's kubernetesAttributes preset adds the k8sattributes
+-          # processor to the rendered metrics pipeline.
+-          metrics:
+-            receivers: [otlp]
+-            exporters: [otlp_http]
+-          # The Helm chart's profiling and kubernetesAttributes presets add the
+-          # profiling receiver and k8sattributes processor to the rendered profiles
+-          # pipeline.
+-          profiles:
+-            exporters: [otlp_http]
+-        # Loop the host profiler's own metrics through its OTLP receiver: with inheritDefaultCRConfig: false, it
+-        # doesn't inherit defaultCRConfig's telemetry settings.
+-        telemetry:
+-          metrics:
+-            readers:
+-              - periodic:
+-                  exporter:
+-                    otlp:
+-                      protocol: http/protobuf
+-                      endpoint: http://localhost:4318
++# DIFF: no workload uses the injection of the OpenTelemetry Operator, the SDKs are in the images (S-08)
+ instrumentation:
+-  enabled: true
+-  env:
+-    - name: OTEL_SEMCONV_STABILITY_OPT_IN
+-      value: "http,database,rpc,messaging"
+-    - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
+-      value: delta
+-    ## DDOT SDKs SPECIFIC CONFIGURATION
+-    ## Enable the OTel Mode on DDOT SDKs
+-    - name: "OTEL_TRACES_EXPORTER"
+-      value: "otlp"
+-    - name: "DD_TRACE_OTEL_ENABLED"
+-      value: "true"
+-    # true applies to Java, and to Go through inject-sdk: it exports only the logs emitted with the OpenTelemetry Logs
+-    # API. The dotnet, nodejs, and python sections below set it to false, and their env takes precedence over this list.
+-    - name: "DD_LOGS_OTEL_ENABLED"
+-      value: "true"
+-    - name: "DD_METRICS_OTEL_ENABLED"
+-      value: "true"
+-    - name: "DD_TRACE_OTEL_SEMANTICS_ENABLED"
+-      value: "true"
+-    # Add the trace and span IDs to the logs written to the standard output, for trace-log correlation.
+-    - name: "DD_LOGS_INJECTION"
+-      value: "true"
+-    - name: "DD_AGENT_HOST"
+-      value: "datadog-agent.datadog.svc.cluster.local"
+-
+-    # Let the collector compute span stats so every service gets trace.* metrics.
+-    - name: "OTEL_TRACES_SPAN_METRICS_ENABLED"
+-      value: "false"
+-
+-    ## Optional Datadog features of the DDOT SDKs, disabled by default. Uncomment them below to configure them
+-    ## for every instrumented workload, or set them in the env of a workload's containers to configure them
+-    ## for that workload only (container env takes precedence over this list).
+-
+-    # Datadog Continuous Profiler: CPU, memory, and lock profiling. The profiles go to the Datadog Agent (DD_AGENT_HOST
+-    # above) in the Datadog profile format. See https://docs.datadoghq.com/profiler/ .
+-    # - name: "DD_PROFILING_ENABLED"
+-    #   value: "true"
+-    # Datadog Dynamic Instrumentation (DDI). See https://docs.datadoghq.com/tracing/trace_collection/dynamic_instrumentation/ .
+-    # - name: "DD_DYNAMIC_INSTRUMENTATION_ENABLED"
+-    #   value: "true"
+-    # Datadog DBM (Database Monitoring). See https://docs.datadoghq.com/database_monitoring/ .
+-    # - name: "DD_DBM_PROPAGATION_MODE" # service, full, disabled
+-    #   value: "service"
+-    # - name: "DD_DBM_TRACE_PREPARED_STATEMENTS"
+-    #   value: "true"
+-    # Datadog DSM (Data Streams Monitoring). See https://docs.datadoghq.com/data_streams/ .
+-    # - name: "DD_DATA_STREAMS_ENABLED"
+-    #   value: "true"
+-    # - name: "DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED"
+-    #   value: "true"
+-    # Datadog App & API Protection: threat detection and blocking.
+-    # See https://docs.datadoghq.com/security/application_security/ .
+-    # - name: DD_APPSEC_ENABLED
+-    #   value: "true"
+-    # Datadog Code Security IAST (Interactive Application Security Testing): detects code-level
+-    # vulnerabilities (SQL injection, SSRF...) in the running service.
+-    # See https://docs.datadoghq.com/security/code_security/iast/ .
+-    # - name: DD_IAST_ENABLED
+-    #   value: "true"
+-    # Datadog Code Security SCA (Software Composition Analysis): detects vulnerable open source
+-    # libraries loaded at runtime.
+-    # See https://docs.datadoghq.com/security/code_security/software_composition_analysis/ .
+-    # - name: DD_APPSEC_SCA_ENABLED
+-    #   value: "true"
+-  exporter:
+-    # Daemon collector Service DNS. Update the collector name and namespace
+-    # to match your install: http://<helm-release-name>-daemon-collector.<namespace>.svc.cluster.local:4318
+-    endpoint: http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318
+-  sampler:
+-    type: parentbased_always_on
+-  propagators:
+-    - tracecontext
+-    - baggage
+-  dotnet:
+-    # image: otel/autoinstrumentation-dotnet:1.20.0
+-    image: datadog/dd-otel-autoinstrumentation-dotnet:3.59.0-preview
+-    # Unlike the other languages, .NET needs more setup to instrument an application:
+-    # - The CORECLR_PROFILER_PATH env variable must be set (matching other languages)
+-    # - The .NET Tracer's DD_DOTNET_TRACER_HOME env variable must be set
+-    # - The CORECLR_PROFILER env variable must the CLSID of the CLR profiler that is initialized,
+-    # and currently the opentelemetry-operator sets it to OpenTelemetry's CLSID {918728DD-259F-4A6A-AC2B-B85E1B658318},
+-    # whereas the Datadog's CLSID is {846F5F1C-F9AE-4B07-969E-05C26BC060D8}
+-    env:
+-      - name: CORECLR_PROFILER
+-        value: "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}"
+-      - name: CORECLR_PROFILER_PATH
+-        value: /otel-auto-instrumentation-dotnet/linux/Datadog.Trace.ClrProfiler.Native.so
+-      # If the application container is running on musl/Alpine, use the linux-musl subdirectory
+-      # - name: CORECLR_PROFILER_PATH
+-      #   value: /otel-auto-instrumentation-dotnet/linux-musl/Datadog.Trace.ClrProfiler.Native.so
+-      - name: DD_DOTNET_TRACER_HOME
+-        value: /otel-auto-instrumentation-dotnet
+-      # Logs are collected from the standard output: with DD_LOGS_OTEL_ENABLED=true, the DDOT SDK for .NET would also
+-      # export the ILogger logs over OTLP, and they would reach Datadog twice.
+-      - name: DD_LOGS_OTEL_ENABLED
+-        value: "false"
+-  java:
+-    # image: otel/autoinstrumentation-java:2.34.0
+-    image: datadog/dd-otel-autoinstrumentation-java:1.69.1-preview
+-  nodejs:
+-    # image: otel/autoinstrumentation-nodejs:0.84.1
+-    image: datadog/dd-otel-autoinstrumentation-js:6.27.0-preview
+-    env:
+-      # Logs are collected from the standard output: DD_LOGS_OTEL_ENABLED=true would turn off the log injection
+-      # (DD_LOGS_INJECTION) of the DDOT SDK for Node.js.
+-      - name: DD_LOGS_OTEL_ENABLED
+-        value: "false"
+-  python:
+-    # image: otel/autoinstrumentation-python:0.67b1
+-    image: datadog/dd-otel-autoinstrumentation-python:4.17.2-preview
+-    env:
+-      # Logs are collected from the standard output: with DD_LOGS_OTEL_ENABLED=true, the DDOT SDK for Python would also
+-      # export the logging module's logs over OTLP, and they would reach Datadog twice.
+-      - name: DD_LOGS_OTEL_ENABLED
+-        value: "false"
+-    # For Alpine/musl workloads, add this pod-template annotation (glibc is the default):
+-    # instrumentation.opentelemetry.io/otel-python-platform: "musl"
+-    # https://opentelemetry.io/docs/platforms/kubernetes/operator/automatic/#auto-instrumenting-a-python-musl-based-container
+-
+-    # The pinned image fits the 200Mi default. For 4.16.0 or earlier, uncomment:
+-    # volumeLimitSize: 500Mi
++  enabled: false

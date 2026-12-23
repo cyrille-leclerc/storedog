@@ -1,0 +1,55 @@
+== store-ads
+    151 spring.handler | server | spring-web-controller | ResourceHttpRequestHandler.handleRequest
+     22 spring.handler | server | spring-web-controller | BasicErrorController.error
+     22 servlet.request | server | tomcat-server | GET /error
+      1 spring.handler | server | spring-web-controller | AdsJavaApplication.ads
+      1 servlet.request | server | tomcat-server | GET /ads
+      1 repository.operation | client | spring-data | AdvertisementRepository.findAll
+      1 postgresql.query | client | java-jdbc-statement | postgresql.query
+      1 postgresql.query | client | java-jdbc-prepared_statement | select a1_0.id, a1_0.click_url, a1_0.name, a1_0.path from advertisement a1_0
+== store-discounts
+     94 postgresql.query | client | psycopg | SELECT discount_type.id, discount_type.name, discount_type.influencer_id, discount_type.discount_query FROM disc
+     93 postgresql.query | client | psycopg | SELECT influencer.id, influencer.name FROM influencer WHERE influencer.id = ?
+      2 postgresql.query | client | psycopg | postgres.connection.rollback
+      1 http.server.request | server | flask | GET /discount
+      1 Internal | internal | flask | flask_sqlalchemy.extension._teardown_session
+      1 Internal | internal | flask | flask_cors.extension.cors_after_request
+      1 Internal | internal | flask | flask.response
+      1 Internal | internal | flask | flask.process_response
+      1 Internal | internal | flask | flask.jsonify
+      1 Internal | internal | flask | flask.do_teardown_request
+      1 Internal | internal | flask | flask.do_teardown_appcontext
+      1 Internal | internal | flask | flask.dispatch_request
+== store-frontend-api
+     55 http.client.request | client | http | GET
+     55 http.client.request | client | fetch | GET
+     30 http.server.request | server | next | GET
+     15 http.server.request | server | http | GET /api/pages/[slug]
+     15 http.server.request | server | http | GET /[...pages]
+     15 client.request | client | net | service-proxy:80
+     15 client.request | client | dns | service-proxy
+== store-backend
+     31 rails.cache | internal | active_support | GET
+     31 postgres.query | client | active_record | SELECT spree_cms_pages . * FROM spree_cms_pages WHERE spree_cms_pages . deleted_at IS ? AND spree_cms_pages 
+     31 active_record.instantiation | internal | active_record | Spree::CmsPage
+     16 rails.action_controller | internal | action_pack | Spree::Api::V2::Storefront::CmsPagesController#show
+     16 rack.request | server | rack | Spree::Api::V2::Storefront::CmsPagesController#show
+     15 postgres.query | client | active_record | SELECT spree_stores . * FROM spree_stores WHERE spree_stores . deleted_at IS ? AND ( url like ? ) ORDER BY s
+     15 pg.exec.prepared | client | pg | a10
+     15 pg.exec.params | client | pg | SELECT spree_stores . * FROM spree_stores WHERE spree_stores . deleted_at IS ? AND ( url like ? ) ORDER BY spree_stores
+     15 active_record.instantiation | internal | active_record | Spree::Store
+      8 pg.exec.prepared | client | pg | a11
+      7 pg.exec.prepared | client | pg | a9
+== service-proxy
+     40 nginx.request | client | nginx | GET /services/backend/api/v2/storefront/cms_pages/api,ads
+     40 nginx.request | client | nginx | GET /api/pages/api,ads
+     40 nginx.request | client | nginx | GET /api/ads
+     20 nginx.request | client | nginx | GET /services/ads/nope
+      8 nginx.request | client | nginx | GET /services/backend/api/v2/storefront/taxons
+      8 nginx.request | client | nginx | GET /services/backend/api/v2/storefront/products
+      8 nginx.request | client | nginx | GET /services/backend/api/v2/storefront/cms_pages
+      8 nginx.request | client | nginx | GET /api/taxonomies
+      8 nginx.request | client | nginx | GET /api/products
+      8 nginx.request | client | nginx | GET /api/pages
+      4 nginx.request | client | nginx | GET /products
+      4 nginx.request | client | nginx | GET /

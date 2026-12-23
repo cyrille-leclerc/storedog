@@ -1,0 +1,50 @@
+# Verification results
+
+Checked on 2026-12-23 in Datadog (datadoghq.eu), with `env:storedog-skill-compose` and `env:storedog-skill-k8s`. Times are UTC.
+
+| Check | Docker Compose | Kubernetes |
+|---|---|---|
+| One SDK in each process, with the OTLP export on (`sdk-startup/`) | Passed | Passed |
+| The routes of the application answer as before | Passed | Passed |
+| No restart after the rollout, no new application error | Passed | Passed |
+| `service`, `env` and `version` unchanged | Passed | Passed |
+| Traces connected across the Datadog SDK and DDOT SDK services | Passed | Passed |
+| APM RED metrics equal to the real requests | Passed, normal traffic | Passed, normal traffic and load test |
+| Each log line once, linked to its trace | Passed | Passed, except 154 `ads` lines sent again when the DDOT Collector was installed |
+| Runtime metrics | Passed, new names | Passed, new names |
+| Profiles | Passed for `ads`, `discounts` and `backend` | Passed for `ads`, `discounts` and `backend` |
+| Host and container metrics | Passed | Passed |
+| Kubernetes state metrics and events | Not applicable | Passed. The events come from the Datadog Agent |
+| Redis check | Passed | Passed |
+| PostgreSQL check | The check runs. `postgresql.connections` has no data | The check runs. `postgresql.connections` has no data, before or after |
+| DDOT Collector in Fleet Automation | Not confirmed: the list shows the Datadog Agent of this host, which has the same hostname | Passed for the DaemonSet |
+| No secret value in the change or in this folder | Passed | Passed |
+
+## Requests: reported against real
+
+The real requests are the lines of the `service-proxy` access log.
+
+| Environment and window | Service | Reported | Real |
+|---|---|---|---|
+| Kubernetes, 09:54:00 to 09:56:00 | `ads` | 89 | 89 |
+| | `discounts` | 89 | 89 |
+| | `backend` | 382 | 382 |
+| | `frontend` | 960 | 470, counted twice (see below) |
+| Kubernetes, load test with the default rate limit, 10:00:40 to 10:01:30 | `ads` | 2,041 | 4,735 |
+| Kubernetes, same load with `DD_TRACE_RATE_LIMIT=100000`, 10:03:00 to 10:03:50 | `ads` | 7,631 | 7,624 |
+| Docker Compose, final configuration, 10:04:00 to 10:05:30 | `ads` | 77 | 77 |
+| | `discounts` | 77 | 77 |
+| | `backend` | 289 | 305, queried 39 seconds after the window |
+| | `frontend` | 760 | 380, counted twice |
+
+`frontend` counts each request twice because `web.request` and `next.request` both become `http.server.request`. The guide documents it. The small differences come from the edges of the windows.
+
+Datadog needs one to two minutes to receive all the metrics: a first query of the 09:54 window returned 81 for `ads`.
+
+## Details
+
+- **Traces:** all 40 sampled `ads` spans have a parent. The searches also return `ads` error spans on their own, because Datadog indexes them without the rest of the trace. The baseline shows the same.
+- **`discounts` logs `Failed to export metrics batch` four times** (09:49:47, 09:52:27, 09:52:47, 09:53:37), 14 to 21 seconds after each restart of the DDOT Collector that this dry run triggered. None since.
+- **`frontend` logs six page errors** (`permalink` of undefined, HTML instead of JSON) at the start of the new pod. The baseline has five error lines.
+- **Upload error:** the DDOT Collector of Docker Compose had one temporary error at 09:43:17 when it sent its own telemetry.
+- **Kubernetes events:** the last query for the `storedog` namespace was empty because nothing happened there after 09:50:30. Earlier events arrived.

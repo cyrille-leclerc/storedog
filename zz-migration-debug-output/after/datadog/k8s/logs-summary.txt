@@ -1,0 +1,3 @@
+store-ads: 180 logs, 120 with a trace_id, 180 over OTLP
+store-discounts: 200 logs, 200 with a trace_id, 200 over OTLP
+store-frontend-api: 133 logs, 133 with a trace_id, 133 over OTLP
