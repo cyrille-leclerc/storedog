@@ -22,7 +22,7 @@ opentelemetry-operator:
       #  repository: otel/opentelemetry-collector-contrib
       #  tag: "0.166.0"
       repository: datadog/ddot-collector
-      tag: 7.86.0
+      tag: 7.87.0 # DIFF: 7.86.0 loses infrastructure tags
 
 kubeStateMetrics:
   enabled: true

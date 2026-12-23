@@ -39,7 +39,7 @@ services:
       - /sys/fs/cgroup/:/host/sys/fs/cgroup:ro
       - postgres_logs:/var/log/pg_log:ro
   ddot-collector:
-    image: datadog/ddot-collector:7.86.0
+    image: datadog/ddot-collector:7.87.0
     command: ["--config=/etc/otelcol/config.yaml"]
     restart: always
     environment:

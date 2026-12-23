@@ -45,7 +45,7 @@ services:
 
   # DDOT Collector: receives OTLP from the services on a DDOT SDK, and exports it to Datadog
   ddot-collector:
-    image: datadog/ddot-collector:7.86.0
+    image: datadog/ddot-collector:7.87.0
     command: ["--config=/etc/otelcol/config.yaml"]
     restart: always
     environment:
