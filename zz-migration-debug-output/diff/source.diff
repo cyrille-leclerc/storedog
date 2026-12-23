@@ -76,7 +76,7 @@ index dcb807e8..5ede4a52 100644
  
  Puppeteer service configuration:
 diff --git a/docker-compose.dev.yml b/docker-compose.dev.yml
-index f7e2329f..b1e503b9 100644
+index c463e040..b1e503b9 100644
 --- a/docker-compose.dev.yml
 +++ b/docker-compose.dev.yml
 @@ -1,5 +1,24 @@
@@ -104,7 +104,15 @@ index f7e2329f..b1e503b9 100644
  services:
    # Datadog Agent for monitoring and observability
    dd-agent:
-@@ -24,6 +43,24 @@ services:
+@@ -7,6 +26,7 @@ services:
+     pid: host
+     environment:
+       - DD_API_KEY=${DD_API_KEY}
++      - DD_SITE=${DD_SITE:-datadoghq.com}
+       - DD_ENV=${DD_ENV:-development}
+       - DD_LOGS_ENABLED=true
+       - DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL=true
+@@ -23,6 +43,24 @@ services:
        - /sys/fs/cgroup/:/host/sys/fs/cgroup:ro
        - postgres_logs:/var/log/pg_log:ro
  
@@ -129,7 +137,7 @@ index f7e2329f..b1e503b9 100644
    # Frontend service (Next.js)
    frontend:
      build:
-@@ -32,6 +69,7 @@ services:
+@@ -31,6 +69,7 @@ services:
      depends_on:
        - worker
        - dd-agent
@@ -137,7 +145,7 @@ index f7e2329f..b1e503b9 100644
        - backend
      volumes:
        - ./services/frontend:/app
-@@ -39,28 +77,32 @@ services:
+@@ -38,28 +77,32 @@ services:
      networks:
        - storedog-network
      environment:
@@ -192,7 +200,7 @@ index f7e2329f..b1e503b9 100644
      labels:
        com.datadoghq.ad.logs: '[{"source": "nodejs", "auto_multi_line_detection": true }]'
  
-@@ -151,18 +193,25 @@ services:
+@@ -150,18 +193,25 @@ services:
          condition: service_healthy
        dd-agent:
          condition: service_started
@@ -229,7 +237,7 @@ index f7e2329f..b1e503b9 100644
      volumes:
        - ./services/discounts:/app
      networks:
-@@ -179,17 +228,23 @@ services:
+@@ -178,17 +228,23 @@ services:
          condition: service_healthy
        dd-agent:
          condition: service_started
@@ -263,7 +271,7 @@ index f7e2329f..b1e503b9 100644
      networks:
        - storedog-network
      labels:
-@@ -213,6 +268,10 @@ services:
+@@ -212,6 +268,10 @@ services:
        - ENABLE_SSL=${ENABLE_SSL:-true}
        - DD_AGENT_HOST=dd-agent
        - DD_ENV=${DD_ENV:-development}
@@ -275,10 +283,10 @@ index f7e2329f..b1e503b9 100644
        - DD_VERSION=${DD_VERSION_NGINX:-1.28.0}
      labels:
 diff --git a/docker-compose.yml b/docker-compose.yml
-index 36661172..e5ddcc95 100644
+index f498978f..e5ddcc95 100644
 --- a/docker-compose.yml
 +++ b/docker-compose.yml
-@@ -1,3 +1,21 @@
+@@ -1,9 +1,28 @@
 +# OpenTelemetry settings that the services on a DDOT SDK share. See OPENTELEMETRY.md
 +x-otel: &otel
 +  # Standard OpenTelemetry variables, the same for a DDOT SDK and for an upstream OpenTelemetry SDK
@@ -300,7 +308,14 @@ index 36661172..e5ddcc95 100644
  services:
    dd-agent:
      image: registry.datadoghq.com/agent:${DD_AGENT_VERSION:-latest}
-@@ -20,30 +38,51 @@ services:
+     pid: host
+     environment:
+       - DD_API_KEY=${DD_API_KEY}
++      - DD_SITE=${DD_SITE:-datadoghq.com}
+       - DD_ENV=${DD_ENV:-production}
+       - DD_LOGS_ENABLED=true
+       - DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL=true
+@@ -19,30 +38,51 @@ services:
        - /proc/:/host/proc/:ro
        - /sys/fs/cgroup/:/host/sys/fs/cgroup:ro
        - postgres_logs:/var/log/pg_log:ro
@@ -366,7 +381,7 @@ index 36661172..e5ddcc95 100644
      labels:
        com.datadoghq.ad.logs: '[{"source": "nodejs", "auto_multi_line_detection": true }]'
    backend:
-@@ -103,15 +142,22 @@ services:
+@@ -102,15 +142,22 @@ services:
          condition: service_healthy
        dd-agent:
          condition: service_started
@@ -397,7 +412,7 @@ index 36661172..e5ddcc95 100644
      networks:
        - storedog-network
      labels:
-@@ -123,17 +169,23 @@ services:
+@@ -122,17 +169,23 @@ services:
          condition: service_healthy
        dd-agent:
          condition: service_started
@@ -431,7 +446,7 @@ index 36661172..e5ddcc95 100644
      networks:
        - storedog-network
      labels:
-@@ -156,6 +208,10 @@ services:
+@@ -155,6 +208,10 @@ services:
        - ENABLE_SSL=${ENABLE_SSL:-true}
        - DD_AGENT_HOST=dd-agent
        - DD_ENV=${DD_ENV:-production}
