@@ -1,0 +1,384 @@
+name: storedog
+services:
+  ads:
+    environment:
+      DD_AGENT_HOST: dd-agent
+      DD_ENV: storedog-dry-run
+      DD_PROFILING_ALLOCATION_ENABLED: "true"
+      DD_PROFILING_ENABLED: "true"
+      DD_PROFILING_TIMELINE_ENABLED: "true"
+      DD_SERVICE: store-ads
+      DD_VERSION: 1.0.0
+      POSTGRES_HOST: postgres
+      POSTGRES_PASSWORD: <redacted>
+      POSTGRES_USER: postgres
+    labels:
+      com.datadoghq.ad.logs: '[{"source": "java"}]'
+    networks:
+      storedog-network: null
+    build:
+      context: ./services/ads/java
+      dockerfile: Dockerfile
+    depends_on:
+      dd-agent:
+        condition: service_started
+        required: true
+      postgres:
+        condition: service_healthy
+        required: true
+  backend:
+    command:
+      - bundle
+      - exec
+      - ddprofrb
+      - exec
+      - rails
+      - s
+      - -b
+      - 0.0.0.0
+      - -p
+      - "4000"
+      - --pid
+      - /app/tmp/pids/server.pid
+    environment:
+      DB_HOST: postgres
+      DB_POOL: "25"
+      DB_PORT: "5432"
+      DD_AGENT_HOST: dd-agent
+      DD_ENV: storedog-dry-run
+      DD_PROFILING_ALLOCATION_ENABLED: "true"
+      DD_PROFILING_ENABLED: "true"
+      DD_PROFILING_TIMELINE_ENABLED: "true"
+      DD_RUNTIME_METRICS_ENABLED: "true"
+      DD_SERVICE: store-backend
+      DD_VERSION: 1.0.0
+      DISABLE_SPRING: "1"
+      MAX_THREADS: "5"
+      POSTGRES_PASSWORD: <redacted>
+      POSTGRES_USER: postgres
+      RAILS_ENV: production
+      REDIS_URL: redis://redis:6379/0
+    labels:
+      com.datadoghq.ad.logs: '[{"source": "ruby", "auto_multi_line_detection": true
+        }]'
+    networks:
+      storedog-network: null
+    volumes:
+      - type: bind
+        source: ./services/backend
+        target: /app
+        bind: {}
+    build:
+      context: ./services/backend
+      dockerfile: Dockerfile
+    depends_on:
+      dd-agent:
+        condition: service_started
+        required: true
+      postgres:
+        condition: service_healthy
+        required: true
+      redis:
+        condition: service_started
+        required: true
+  dd-agent:
+    environment:
+      DD_API_KEY: <redacted>
+      DD_CLOUD_PROVIDER_METADATA: '[]'
+      DD_CONTAINER_EXCLUDE: image:agent name:puppeteer
+      DD_DOGSTATSD_NON_LOCAL_TRAFFIC: "true"
+      DD_ENV: storedog-dry-run
+      DD_HOSTNAME: storedog-dry-run-host
+      DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL: "true"
+      DD_LOGS_ENABLED: "true"
+    image: registry.datadoghq.com/agent:latest
+    networks:
+      storedog-network: null
+    pid: host
+    volumes:
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+        read_only: true
+        bind: {}
+      - type: bind
+        source: /var/lib/docker/containers
+        target: /var/lib/docker/containers
+        read_only: true
+        bind: {}
+      - type: bind
+        source: /proc/
+        target: /host/proc
+        read_only: true
+        bind: {}
+      - type: bind
+        source: /sys/fs/cgroup/
+        target: /host/sys/fs/cgroup
+        read_only: true
+        bind: {}
+      - type: volume
+        source: postgres_logs
+        target: /var/log/pg_log
+        read_only: true
+        volume: {}
+  discounts:
+    command:
+      - ddtrace-run
+      - flask
+      - run
+      - --port=2814
+      - --host=0.0.0.0
+    environment:
+      DD_AGENT_HOST: dd-agent
+      DD_ENV: storedog-dry-run
+      DD_PROFILING_ALLOCATION_ENABLED: "true"
+      DD_PROFILING_ENABLED: "true"
+      DD_PROFILING_TIMELINE_ENABLED: "true"
+      DD_RUNTIME_METRICS_ENABLED: "true"
+      DD_SERVICE: store-discounts
+      DD_VERSION: 1.0.0
+      POSTGRES_HOST: postgres
+      POSTGRES_PASSWORD: <redacted>
+      POSTGRES_USER: postgres
+    labels:
+      com.datadoghq.ad.logs: '[{"source": "python"}]'
+    networks:
+      storedog-network: null
+    volumes:
+      - type: bind
+        source: ./services/discounts
+        target: /app
+        bind: {}
+    build:
+      context: ./services/discounts
+      dockerfile: Dockerfile
+    depends_on:
+      dd-agent:
+        condition: service_started
+        required: true
+      postgres:
+        condition: service_healthy
+        required: true
+  frontend:
+    command:
+      - bash
+      - -c
+      - wait-for-it backend:4000 -- npm run dev
+    environment:
+      DD_AGENT_HOST: dd-agent
+      DD_ENV: storedog-dry-run
+      DD_PROFILING_ALLOCATION_ENABLED: "true"
+      DD_PROFILING_ENABLED: "true"
+      DD_PROFILING_TIMELINE_ENABLED: "true"
+      DD_RUNTIME_METRICS_ENABLED: "true"
+      DD_SERVICE: store-frontend-api
+      DD_VERSION: 1.0.0
+      NEXT_PUBLIC_ADS_ROUTE: /services/ads
+      NEXT_PUBLIC_DBM_ROUTE: /services/dbm
+      NEXT_PUBLIC_DD_APPLICATION_ID: DD_APPLICATION_ID-not-set
+      NEXT_PUBLIC_DD_CLIENT_TOKEN: <redacted>
+      NEXT_PUBLIC_DD_ENV: storedog-dry-run
+      NEXT_PUBLIC_DD_SERVICE_FRONTEND: store-frontend
+      NEXT_PUBLIC_DD_SITE: datadoghq.com
+      NEXT_PUBLIC_DD_VERSION_FRONTEND: 1.0.0
+      NEXT_PUBLIC_DISCOUNTS_ROUTE: /services/discounts
+      NEXT_PUBLIC_FRONTEND_API_ROUTE: http://localhost:3000
+      NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN: service-proxy
+      NEXT_PUBLIC_SPREE_API_HOST: http://service-proxy/services/backend
+      NEXT_PUBLIC_SPREE_CLIENT_HOST: /services/backend
+      NEXT_PUBLIC_SPREE_IMAGE_HOST: /services/backend
+    labels:
+      com.datadoghq.ad.logs: '[{"source": "nodejs", "auto_multi_line_detection": true
+        }]'
+    networks:
+      storedog-network: null
+    volumes:
+      - type: bind
+        source: ./services/frontend
+        target: /app
+        bind: {}
+      - type: volume
+        target: /app/node_modules
+        volume: {}
+    build:
+      context: ./services/frontend
+      dockerfile: Dockerfile
+    depends_on:
+      backend:
+        condition: service_started
+        required: true
+      dd-agent:
+        condition: service_started
+        required: true
+      worker:
+        condition: service_started
+        required: true
+  postgres:
+    restart: always
+    environment:
+      POSTGRES_PASSWORD: <redacted>
+      POSTGRES_USER: postgres
+    labels:
+      com.datadoghq.ad.check_names: '["postgres"]'
+      com.datadoghq.ad.init_configs: '[{}]'
+      com.datadoghq.ad.instances: '[{"host":"%%host%%", "port":5432, "username":"datadog",
+        "password":"datadog"}]'
+      com.datadoghq.ad.logs: '[{"source": "postgresql", "service":"store-db", "auto_multi_line_detection":
+        true, "path": "/var/log/pg_log/postgresql*.json", "type": "file"}]'
+      com.datadoghq.tags.service: store-db
+      com.datadoghq.tags.version: "15.0"
+    networks:
+      storedog-network: null
+    volumes:
+      - type: volume
+        source: postgres_logs
+        target: /var/log/pg_log
+        volume: {}
+    build:
+      context: ./services/postgres
+      dockerfile: Dockerfile
+    depends_on:
+      dd-agent:
+        condition: service_started
+        required: true
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U postgres
+      timeout: 5s
+      interval: 5s
+      retries: 10
+  puppeteer:
+    cap_add:
+      - SYS_ADMIN
+    environment:
+      PUPPETEER_TIMEOUT: "30000"
+      SKIP_SESSION_CLOSE: "false"
+      STOREDOG_URL: http://service-proxy:80
+    networks:
+      storedog-network: null
+    platform: linux/amd64
+    shm_size: "4294967296"
+    volumes:
+      - type: bind
+        source: ./services/puppeteer/scripts/puppeteer.js
+        target: /home/pptruser/puppeteer.js
+        bind: {}
+    build:
+      context: ./services/puppeteer
+      dockerfile: Dockerfile
+    depends_on:
+      frontend:
+        condition: service_started
+        required: true
+  redis:
+    image: redis:6.2-alpine
+    labels:
+      com.datadoghq.ad.check_names: '["redisdb"]'
+      com.datadoghq.ad.init_configs: '[{}]'
+      com.datadoghq.ad.instances: '[{"host":"%%host%%", "port":6379}]'
+      com.datadoghq.ad.logs: '[{"source": "redis"}]'
+      com.datadoghq.tags.service: redis
+      com.datadoghq.tags.version: "6.2"
+    networks:
+      storedog-network: null
+    volumes:
+      - type: volume
+        source: redis
+        target: /data
+        volume: {}
+    depends_on:
+      dd-agent:
+        condition: service_started
+        required: true
+  service-proxy:
+    restart: always
+    environment:
+      DD_AGENT_HOST: dd-agent
+      DD_ENV: storedog-dry-run
+      DD_SERVICE: service-proxy
+      DD_VERSION: 1.28.0
+      ENABLE_SSL: "false"
+    labels:
+      com.datadoghq.ad.check_names: '["nginx"]'
+      com.datadoghq.ad.init_configs: '[{}]'
+      com.datadoghq.ad.instances: '[{"nginx_status_url": "http://%%host%%:81/nginx_status/"}]'
+      com.datadoghq.ad.logs: '[{"source": "nginx"}]'
+    networks:
+      storedog-network: null
+    build:
+      context: ./services/nginx
+      dockerfile: Dockerfile
+    depends_on:
+      dd-agent:
+        condition: service_started
+        required: true
+      frontend:
+        condition: service_started
+        required: true
+    ports:
+      - mode: ingress
+        target: 443
+        published: "443"
+        protocol: tcp
+  worker:
+    command:
+      - bundle
+      - exec
+      - ddprofrb
+      - exec
+      - sidekiq
+      - -C
+      - config/sidekiq.yml
+    environment:
+      DB_HOST: postgres
+      DB_POOL: "25"
+      DB_PORT: "5432"
+      DD_AGENT_HOST: dd-agent
+      DD_ENV: storedog-dry-run
+      DD_PROFILING_ALLOCATION_ENABLED: "true"
+      DD_PROFILING_ENABLED: "true"
+      DD_PROFILING_TIMELINE_ENABLED: "true"
+      DD_RUNTIME_METRICS_ENABLED: "true"
+      DD_SERVICE: store-worker
+      DD_VERSION: 1.0.0
+      DISABLE_SPRING: "1"
+      MAX_THREADS: "5"
+      POSTGRES_PASSWORD: <redacted>
+      POSTGRES_USER: postgres
+      REDIS_URL: redis://redis:6379/0
+      WORKER: "true"
+    labels:
+      com.datadoghq.ad.logs: '[{"source": "ruby", "auto_multi_line_detection": true
+        }]'
+    networks:
+      storedog-network: null
+    volumes:
+      - type: bind
+        source: ./services/backend
+        target: /app
+        bind: {}
+    build:
+      context: ./services/backend
+      dockerfile: Dockerfile
+    depends_on:
+      backend:
+        condition: service_started
+        required: true
+      dd-agent:
+        condition: service_started
+        required: true
+      postgres:
+        condition: service_healthy
+        required: true
+      redis:
+        condition: service_started
+        required: true
+networks:
+  storedog-network:
+    name: storedog_storedog-network
+volumes:
+  postgres_logs:
+    name: storedog_postgres_logs
+  redis:
+    name: storedog_redis

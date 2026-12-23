@@ -1,0 +1,100 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  annotations: {}
+  labels:
+    app: store-db
+    tags.datadoghq.com/service: store-db
+    tags.datadoghq.com/version: '15.0'
+    team: database
+  name: postgres
+  namespace: storedog
+spec:
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  podManagementPolicy: OrderedReady
+  replicas: 1
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: store-db
+  serviceName: postgres
+  template:
+    metadata:
+      annotations:
+        ad.datadoghq.com/postgres.checks: "{\n  \"postgres\": {\n  \"init_config\"\
+          : {},\n  \"instances\": [{\"host\":\"%%host%%\", \"port\":5432, \"username\"\
+          :\"datadog\", \"password\":\"datadog\"}]\n  }\n}\n"
+        ad.datadoghq.com/postgres.logs: '[{"source": "postgresql", "auto_multi_line_detection":
+          true}]'
+      labels:
+        app: store-db
+        tags.datadoghq.com/service: store-db
+        tags.datadoghq.com/version: '15.0'
+        team: database
+    spec:
+      containers:
+      - env:
+        - name: POSTGRES_USER
+          valueFrom:
+            configMapKeyRef:
+              key: POSTGRES_USER
+              name: storedog-config
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: storedog-secrets
+        image: storedog-dryrun/postgres:base
+        imagePullPolicy: IfNotPresent
+        name: postgres
+        ports:
+        - containerPort: 5432
+          name: postgres
+          protocol: TCP
+        resources: {}
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /var/lib/postgresql/data
+          name: postgres-data
+        - mountPath: /var/log/pg_log
+          name: postgres-logs
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 30
+  updateStrategy:
+    rollingUpdate:
+      maxUnavailable: 1
+      partition: 0
+    type: RollingUpdate
+  volumeClaimTemplates:
+  - apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      name: postgres-data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 10Gi
+      volumeMode: Filesystem
+    status:
+      phase: Pending
+  - apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      name: postgres-logs
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 1Gi
+      volumeMode: Filesystem
+    status:
+      phase: Pending

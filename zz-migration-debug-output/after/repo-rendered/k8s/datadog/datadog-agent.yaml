@@ -1,0 +1,109 @@
+apiVersion: datadoghq.com/v2alpha1
+kind: DatadogAgent
+metadata:
+  name: datadog
+spec:
+  global:
+    clusterName: storedog-k8s # same as k8s.cluster.name of the OpenTelemetry Collectors (A-06)
+    site: datadoghq.com
+    kubelet:
+      tlsVerify: false
+    credentials:
+      apiSecret:
+        secretName: datadog-secret
+        keyName: api-key
+      appSecret:
+        secretName: datadog-secret
+        keyName: app-key
+    tags:
+      - "env:storedog-dry-run"
+  features:
+    # Collected by the DDOT Collector (k8s-manifests/opentelemetry/values.yaml), turned off here to avoid duplicates (A-01)
+    logCollection: # Logs: file_log receiver of the daemon OpenTelemetry Collector
+      enabled: false
+    kubeStateMetricsCore: # prometheus/ksm receiver of the cluster OpenTelemetry Collector
+      enabled: false
+    orchestratorExplorer: # k8s_objects receiver of the cluster OpenTelemetry Collector
+      enabled: false
+    eventCollection: # Kept: Datadog Event Management doesn't handle the events of the OpenTelemetry Collectors (OTEL-3509)
+      collectKubernetesEvents: true
+    clusterChecks: # Required for integrations
+      enabled: true
+    # Datadog security features
+    # cspm: # Cloud Security Posture Management
+    #   enabled: true
+    #   hostBenchmarks:
+    #     enabled: true
+    # cws: # Cloud Workload Security
+    #   enabled: true
+    # sbom: # Software Bill of Materials
+    #   enabled: true
+    #   containerImage:
+    #     enabled: true
+  override:
+    # Deploy the Datadog agent to the control plane nodes.
+    # Used to monitor pods running on the control plane nodes.
+    # This is required for etcd integration.
+    nodeAgent:
+      annotations: # selects the Datadog Agent logs pipeline, which sets the status of each line (A-05)
+        resource.opentelemetry.io/datadog.log.source: agent
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      env:
+        - name: DD_CLOUD_PROVIDER_METADATA
+          value: "[]"
+        - name: DD_LOG_FORMAT_JSON # Datadog turns the JSON fields into log attributes (A-05)
+          value: "true"
+      containers:
+        agent:
+          env:
+            - name: DD_ORCHESTRATOR_EXPLORER_KUBELET_CONFIG_CHECK_ENABLED # with orchestratorExplorer (A-01)
+              value: "false"
+            - name: DD_IGNORE_AUTOCONF # the legacy check would scrape the kube-state-metrics of the OpenTelemetry Kube Stack (A-01)
+              value: kubernetes_state
+          volumeMounts:
+            - name: etcd-certs # Used for etcd integration
+              readOnly: true
+              mountPath: /host/etc/kubernetes/pki/etcd
+            - name: disable-etcd-autoconf # Used for etcd integration
+              mountPath: /etc/datadog-agent/conf.d/etcd.d
+            # Used for audit logs
+            # - name: klogpath
+            #   readOnly: true
+            #   mountPath: /var/log/kubernetes
+      volumes:
+        - name: etcd-certs # Used for etcd integration
+          hostPath:
+            path: /etc/kubernetes/pki/etcd
+        - name: disable-etcd-autoconf
+          emptyDir: {}
+        # Used for audit logs
+        # - name: klogpath
+        #   hostPath:
+        #     path: /var/log/kubernetes
+      extraConfd:
+        configDataMap: # Integration configurations
+          etcd.yaml: |- # etcd integration
+            ad_identifiers:
+              - etcd
+            init_config:
+            instances:
+              - prometheus_url: https://%%host%%:2379/metrics
+                tls_ca_cert: /host/etc/kubernetes/pki/etcd/ca.crt
+                tls_cert: /host/etc/kubernetes/pki/etcd/server.crt
+                tls_private_key: /host/etc/kubernetes/pki/etcd/server.key
+          # Send audit logs to Datadog
+          # kube_audit.yaml: |-
+          #   logs:
+          #     - type: file
+          #       path: /var/log/kubernetes/apiserver/audit.log
+          #       service: kube-apiserver-audit
+          #       source: kubernetes.audit
+    clusterAgent:
+      annotations: # selects the Datadog Agent logs pipeline, which sets the status of each line (A-05)
+        resource.opentelemetry.io/datadog.log.source: agent
+      env:
+        - name: DD_LOG_FORMAT_JSON # (A-05)
+          value: "true"

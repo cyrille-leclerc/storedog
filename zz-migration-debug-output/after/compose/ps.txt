@@ -1,0 +1,12 @@
+SERVICE          IMAGE                                 STATUS
+ads              storedog-dryrun/ads-java:ddot         Up 32 minutes
+backend          storedog-dryrun/backend:base          Up 35 minutes
+dd-agent         registry.datadoghq.com/agent:latest   Up 36 minutes (healthy)
+ddot-collector   datadog/ddot-collector:7.86.0         Up 32 minutes
+discounts        storedog-dryrun/discounts:ddot        Up 19 minutes
+frontend         storedog-dryrun/frontend:base         Up 29 minutes
+postgres         storedog-dryrun/postgres:base         Up 36 minutes (healthy)
+redis            redis:6.2-alpine                      Up 36 minutes
+service-proxy    storedog-dryrun/nginx:base            Up About a minute
+traffic          curlimages/curl:8.17.0                Up 35 minutes
+worker           storedog-dryrun/backend:base          Up 35 minutes

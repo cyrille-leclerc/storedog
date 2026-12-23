@@ -1,9 +1,28 @@
+# OpenTelemetry settings that the services on a DDOT SDK share. See OPENTELEMETRY.md
+x-otel: &otel
+  # Standard OpenTelemetry variables, the same for a DDOT SDK and for an upstream OpenTelemetry SDK
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://ddot-collector:4318
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE: delta
+  OTEL_TRACES_EXPORTER: otlp
+  OTEL_METRICS_EXPORTER: otlp
+  OTEL_LOGS_EXPORTER: otlp
+  OTEL_PROPAGATORS: tracecontext,baggage
+  OTEL_SEMCONV_STABILITY_OPT_IN: http,database,rpc,messaging
+  # Activation of the DDOT SDKs
+  DD_TRACE_OTEL_ENABLED: "true"
+  DD_METRICS_OTEL_ENABLED: "true"
+  DD_TRACE_OTEL_SEMANTICS_ENABLED: "true"
+  DD_LOGS_INJECTION: "true"
+  OTEL_TRACES_SPAN_METRICS_ENABLED: "false" # the DDOT Collector computes the APM RED metrics
+
 services:
   dd-agent:
     image: registry.datadoghq.com/agent:${DD_AGENT_VERSION:-latest}
     pid: host
     environment:
       - DD_API_KEY=${DD_API_KEY}
+      - DD_SITE=${DD_SITE:-datadoghq.com}
       - DD_ENV=${DD_ENV:-production}
       - DD_LOGS_ENABLED=true
       - DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL=true
@@ -19,30 +38,51 @@ services:
       - /proc/:/host/proc/:ro
       - /sys/fs/cgroup/:/host/sys/fs/cgroup:ro
       - postgres_logs:/var/log/pg_log:ro
+  ddot-collector:
+    image: datadog/ddot-collector:7.87.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    restart: always
+    environment:
+      - DD_API_KEY=${DD_API_KEY}
+      - DD_SITE=${DD_SITE:-datadoghq.com}
+      - DD_ENV=${DD_ENV:-production}
+      # Same host as the Datadog Agent: the DDOT Collector ignores the hostname setting of the datadog exporter
+      - DD_HOSTNAME=${DD_HOSTNAME:-production-host}
+      # The configuration declares cumulative_to_delta itself, and serves no Prometheus endpoint to scrape
+      - DD_OTELCOLLECTOR_CONVERTER_FEATURES=pprof,zpages
+    volumes:
+      - ./services/ddot-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    networks:
+      - storedog-network
   frontend:
     image: ghcr.io/datadog/storedog/frontend:${STOREDOG_IMAGE_VERSION:-latest}
     command: bash -c "wait-for-it backend:4000 -- ${FRONTEND_COMMAND:-npm run prod}"
     depends_on:
       - worker
       - dd-agent
+      - ddot-collector
       - backend
     networks:
       - storedog-network
     environment:
-      - DD_AGENT_HOST=dd-agent
-      - DD_ENV=${DD_ENV:-production}
-      - DD_SERVICE=store-frontend-api # used for Next.js API routes
-      - DD_VERSION=${NEXT_PUBLIC_DD_VERSION_FRONTEND:-1.0.0}
-      - DD_RUNTIME_METRICS_ENABLED=true
-      - DD_PROFILING_ENABLED=true
-      - DD_PROFILING_TIMELINE_ENABLED=true
-      - DD_PROFILING_ALLOCATION_ENABLED=true
-      - NEXT_PUBLIC_DD_APPLICATION_ID=${NEXT_PUBLIC_DD_APPLICATION_ID:-DD_APPLICATION_ID-not-set}
-      - NEXT_PUBLIC_DD_CLIENT_TOKEN=${NEXT_PUBLIC_DD_CLIENT_TOKEN:-DD_CLIENT_TOKEN-not-set}
-      - NEXT_PUBLIC_DD_SITE=${NEXT_PUBLIC_DD_SITE:-datadoghq.com}
-      - NEXT_PUBLIC_DD_SERVICE_FRONTEND=store-frontend # used for client-side Next.js RUM configuration
-      - NEXT_PUBLIC_DD_ENV=${DD_ENV:-production}
-      - NEXT_PUBLIC_DD_VERSION_FRONTEND=${NEXT_PUBLIC_DD_VERSION_FRONTEND:-1.0.0}
+      <<: *otel
+      DD_AGENT_HOST: dd-agent
+      DD_ENV: ${DD_ENV:-production}
+      DD_SERVICE: store-frontend-api # used for Next.js API routes
+      DD_VERSION: ${NEXT_PUBLIC_DD_VERSION_FRONTEND:-1.0.0}
+      DD_RUNTIME_METRICS_ENABLED: "true"
+      DD_PROFILING_ENABLED: "true"
+      DD_PROFILING_TIMELINE_ENABLED: "true"
+      DD_PROFILING_ALLOCATION_ENABLED: "true"
+      NEXT_PUBLIC_DD_APPLICATION_ID: ${NEXT_PUBLIC_DD_APPLICATION_ID:-DD_APPLICATION_ID-not-set}
+      NEXT_PUBLIC_DD_CLIENT_TOKEN: ${NEXT_PUBLIC_DD_CLIENT_TOKEN:-DD_CLIENT_TOKEN-not-set}
+      NEXT_PUBLIC_DD_SITE: ${NEXT_PUBLIC_DD_SITE:-datadoghq.com}
+      NEXT_PUBLIC_DD_SERVICE_FRONTEND: store-frontend # used for client-side Next.js RUM configuration
+      NEXT_PUBLIC_DD_ENV: ${DD_ENV:-production}
+      NEXT_PUBLIC_DD_VERSION_FRONTEND: ${NEXT_PUBLIC_DD_VERSION_FRONTEND:-1.0.0}
+      OTEL_SERVICE_NAME: store-frontend-api # same as DD_SERVICE
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=${DD_ENV:-production},service.version=${NEXT_PUBLIC_DD_VERSION_FRONTEND:-1.0.0}
+      DD_LOGS_OTEL_ENABLED: "false" # the Datadog Agent collects the standard output: true would turn off the trace IDs in the logs
     labels:
       com.datadoghq.ad.logs: '[{"source": "nodejs", "auto_multi_line_detection": true }]'
   backend:
@@ -102,15 +142,22 @@ services:
         condition: service_healthy
       dd-agent:
         condition: service_started
+      ddot-collector:
+        condition: service_started
     environment:
-      - DD_AGENT_HOST=dd-agent
-      - DD_ENV=${DD_ENV:-production}
-      - DD_SERVICE=store-discounts
-      - DD_VERSION=${DD_VERSION_DISCOUNTS:-1.0.0}
-      - DD_RUNTIME_METRICS_ENABLED=true
-      - DD_PROFILING_ENABLED=true
-      - DD_PROFILING_TIMELINE_ENABLED=true
-      - DD_PROFILING_ALLOCATION_ENABLED=true
+      <<: *otel
+      DD_AGENT_HOST: dd-agent
+      DD_ENV: ${DD_ENV:-production}
+      DD_SERVICE: store-discounts
+      DD_VERSION: ${DD_VERSION_DISCOUNTS:-1.0.0}
+      DD_RUNTIME_METRICS_ENABLED: "true"
+      DD_PROFILING_ENABLED: "true"
+      DD_PROFILING_TIMELINE_ENABLED: "true"
+      DD_PROFILING_ALLOCATION_ENABLED: "true"
+      OTEL_SERVICE_NAME: store-discounts # same as DD_SERVICE
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=${DD_ENV:-production},service.version=${DD_VERSION_DISCOUNTS:-1.0.0}
+      DD_LOGS_OTEL_ENABLED: "false" # the Datadog Agent collects the standard output: true would send each line twice
+      DD_TRACE_STATS_COMPUTATION_ENABLED: "false" # ddtrace would also send its own APM RED metrics to the Datadog Agent, under the Datadog SDK names
     networks:
       - storedog-network
     labels:
@@ -122,17 +169,23 @@ services:
         condition: service_healthy
       dd-agent:
         condition: service_started
+      ddot-collector:
+        condition: service_started
     environment:
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
-      - POSTGRES_USER=${POSTGRES_USER:-postgres}
-      - POSTGRES_HOST=postgres
-      - DD_AGENT_HOST=dd-agent
-      - DD_ENV=${DD_ENV:-production}
-      - DD_SERVICE=store-ads
-      - DD_VERSION=${DD_VERSION_ADS:-1.0.0}
-      - DD_PROFILING_ENABLED=true
-      - DD_PROFILING_TIMELINE_ENABLED=true
-      - DD_PROFILING_ALLOCATION_ENABLED=true
+      <<: *otel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_HOST: postgres
+      DD_AGENT_HOST: dd-agent
+      DD_ENV: ${DD_ENV:-production}
+      DD_SERVICE: store-ads
+      DD_VERSION: ${DD_VERSION_ADS:-1.0.0}
+      DD_PROFILING_ENABLED: "true"
+      DD_PROFILING_TIMELINE_ENABLED: "true"
+      DD_PROFILING_ALLOCATION_ENABLED: "true"
+      OTEL_SERVICE_NAME: store-ads # same as DD_SERVICE
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=${DD_ENV:-production},service.version=${DD_VERSION_ADS:-1.0.0}
+      DD_LOGS_OTEL_ENABLED: "true" # only the logs written with the OpenTelemetry Logs API
     networks:
       - storedog-network
     labels:
@@ -155,6 +208,10 @@ services:
       - ENABLE_SSL=${ENABLE_SSL:-true}
       - DD_AGENT_HOST=dd-agent
       - DD_ENV=${DD_ENV:-production}
+      # Keep every trace: the services on a DDOT SDK follow the sampling decision of this one, and the DDOT Collector
+      # only counts the requests of the traces that it receives
+      - DD_TRACE_SAMPLE_RATE=1
+      - DD_TRACE_RATE_LIMIT=100000 # traces per second. The default, 100, also drops traces
       - DD_SERVICE=service-proxy
       - DD_VERSION=${DD_VERSION_NGINX:-1.28.0}
     labels:

@@ -1,0 +1,44 @@
+== store-ads
+     29 spring.handler | server | spring-web-controller | ResourceHttpRequestHandler.handleRequest
+      2 spring.handler | server | spring-web-controller | BasicErrorController.error
+      2 servlet.request | server | tomcat-server | GET /error
+== store-discounts
+== store-frontend-api
+     44 http.request | client | fetch | GET
+     43 http.request | client | http | GET
+     22 tcp.connect | client | net | service-proxy:80
+     22 dns.lookup | client | dns | service-proxy
+      7 web.request | server | http | GET /api/taxonomies
+      7 next.request | server | next | GET /api/taxonomies
+      6 web.request | server | http | GET /api/pages/[slug]
+      6 web.request | server | http | GET /[...pages]
+      6 next.request | server | next | GET /api/pages/[slug]
+      6 next.request | server | next | GET /api/pages
+      6 next.request | server | next | GET /[...pages]
+      6 next.request | server | next | GET /
+== store-backend
+     85 rails.cache | internal | active_support | GET
+     13 postgres.query | client | active_record | SELECT spree_stores . * FROM spree_stores WHERE spree_stores . deleted_at IS ? AND ( url like ? ) ORDER BY s
+     13 pg.exec.params | client | pg | SELECT spree_stores . * FROM spree_stores WHERE spree_stores . deleted_at IS ? AND ( url like ? ) ORDER BY spree_stores
+     13 active_record.instantiation | internal | active_record | Spree::Store
+      6 postgres.query | client | active_record | SELECT spree_cms_pages . * FROM spree_cms_pages WHERE spree_cms_pages . deleted_at IS ? AND spree_cms_pages 
+      6 active_record.instantiation | internal | active_record | Spree::CmsPage
+      4 rails.action_controller | internal | action_pack | Spree::Api::V2::Storefront::TaxonsController#index
+      4 rails.action_controller | internal | action_pack | Spree::Api::V2::Storefront::ProductsController#index
+      4 rack.request | server | rack | Spree::Api::V2::Storefront::TaxonsController#index
+      4 rack.request | server | rack | Spree::Api::V2::Storefront::ProductsController#index
+      4 postgres.query | client | active_record | SELECT spree_taxons . id, spree_taxons . updated_at FROM spree_taxons INNER JOIN spree_taxonomies ON spree_t
+      4 postgres.query | client | active_record | SELECT DISTINCT spree_products . id, spree_products . updated_at FROM spree_products INNER JOIN spree_produc
+== service-proxy
+      8 nginx.request | client | nginx | GET /services/backend/api/v2/storefront/taxons
+      8 nginx.request | client | nginx | GET /api/taxonomies
+      8 nginx.request | client | nginx | GET /api/pages
+      7 nginx.request | client | nginx | GET /services/backend/api/v2/storefront/products
+      7 nginx.request | client | nginx | GET /services/backend/api/v2/storefront/cms_pages
+      7 nginx.request | client | nginx | GET /api/products
+      5 nginx.request | client | nginx | GET /services/backend/api/v2/storefront/cms_pages/api,ads
+      5 nginx.request | client | nginx | GET /api/pages/api,ads
+      5 nginx.request | client | nginx | GET /api/ads
+      4 nginx.request | client | nginx | GET /
+      2 nginx.request | client | nginx | GET /services/ads/nope
+      2 nginx.request | client | nginx | GET /products

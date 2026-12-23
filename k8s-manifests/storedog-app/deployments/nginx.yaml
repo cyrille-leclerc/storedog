@@ -36,6 +36,10 @@ spec:
         tags.datadoghq.com/service: service-proxy
         tags.datadoghq.com/version: ${DD_VERSION_NGINX}
       annotations:
+        # Service identity (C-03, S-11) of the logs and metrics that the DDOT Collector collects about this pod
+        resource.opentelemetry.io/service.name: service-proxy
+        resource.opentelemetry.io/service.version: "${DD_VERSION_NGINX}"
+        resource.opentelemetry.io/datadog.log.source: nginx
         ad.datadoghq.com/service-proxy.logs: '[{"source": "nginx"}]'
         ad.datadoghq.com/service-proxy.checks: |
           {
@@ -71,6 +75,12 @@ spec:
               value: service-proxy
             - name: DD_VERSION
               value: ${DD_VERSION_NGINX}
+            # Keep every trace: the services on a DDOT SDK follow the sampling decision of this one, and the DDOT Collector
+            # only counts the requests of the traces that it receives
+            - name: DD_TRACE_SAMPLE_RATE
+              value: "1"
+            - name: DD_TRACE_RATE_LIMIT # traces per second. The default, 100, also drops traces
+              value: "100000"
             - name: DD_TRACE_AGENT_URL
               value: 'unix:///var/run/datadog/apm.socket'
           resources:

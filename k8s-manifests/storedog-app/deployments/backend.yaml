@@ -28,6 +28,10 @@ spec:
         app: store-backend
         team: backend
       annotations:
+        # Service identity (C-03, S-11) of the logs and metrics that the DDOT Collector collects about this pod
+        resource.opentelemetry.io/service.name: store-backend
+        resource.opentelemetry.io/service.version: "${DD_VERSION_BACKEND}"
+        resource.opentelemetry.io/datadog.log.source: ruby
         ad.datadoghq.com/backend.logs: '[{"source": "ruby", "auto_multi_line_detection": true}]'
     spec:
       volumes:

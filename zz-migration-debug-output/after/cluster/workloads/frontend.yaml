@@ -1,0 +1,258 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  annotations:
+    deployment.kubernetes.io/revision: '2'
+  labels:
+    app: store-frontend-api
+    team: frontend
+  name: frontend
+  namespace: storedog
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 1
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: store-frontend-api
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        ad.datadoghq.com/frontend.logs: '[{"source": "nodejs", "auto_multi_line_detection":
+          true}]'
+        resource.opentelemetry.io/datadog.log.source: nodejs
+        resource.opentelemetry.io/deployment.environment.name: storedog-skill-k8s
+        resource.opentelemetry.io/k8s.cluster.name: storedog-k8s
+        resource.opentelemetry.io/service.name: store-frontend-api
+        resource.opentelemetry.io/service.version: 1.0.0
+      labels:
+        admission.datadoghq.com/enabled: 'false'
+        app: store-frontend-api
+        tags.datadoghq.com/env: storedog-skill-k8s
+        tags.datadoghq.com/service: store-frontend-api
+        tags.datadoghq.com/version: 1.0.0
+        team: frontend
+    spec:
+      containers:
+      - command:
+        - npm
+        - run
+        - prod
+        env:
+        - name: NEXT_PUBLIC_ADS_ROUTE
+          valueFrom:
+            configMapKeyRef:
+              key: NEXT_PUBLIC_ADS_ROUTE
+              name: storedog-config
+        - name: NEXT_PUBLIC_DISCOUNTS_ROUTE
+          valueFrom:
+            configMapKeyRef:
+              key: NEXT_PUBLIC_DISCOUNTS_ROUTE
+              name: storedog-config
+        - name: NEXT_PUBLIC_DBM_ROUTE
+          valueFrom:
+            configMapKeyRef:
+              key: NEXT_PUBLIC_DBM_ROUTE
+              name: storedog-config
+        - name: NEXT_PUBLIC_FRONTEND_API_ROUTE
+          valueFrom:
+            configMapKeyRef:
+              key: NEXT_PUBLIC_FRONTEND_API_ROUTE
+              name: storedog-config
+        - name: NEXT_PUBLIC_SPREE_API_HOST
+          valueFrom:
+            configMapKeyRef:
+              key: NEXT_PUBLIC_SPREE_API_HOST
+              name: storedog-config
+        - name: NEXT_PUBLIC_SPREE_CLIENT_HOST
+          valueFrom:
+            configMapKeyRef:
+              key: NEXT_PUBLIC_SPREE_CLIENT_HOST
+              name: storedog-config
+        - name: NEXT_PUBLIC_SPREE_IMAGE_HOST
+          valueFrom:
+            configMapKeyRef:
+              key: NEXT_PUBLIC_SPREE_IMAGE_HOST
+              name: storedog-config
+        - name: NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN
+          valueFrom:
+            configMapKeyRef:
+              key: NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN
+              name: storedog-config
+        - name: NEXT_PUBLIC_DD_VERSION_FRONTEND
+          valueFrom:
+            configMapKeyRef:
+              key: NEXT_PUBLIC_DD_VERSION_FRONTEND
+              name: storedog-config
+        - name: NEXT_PUBLIC_DD_ENV
+          valueFrom:
+            configMapKeyRef:
+              key: DD_ENV
+              name: storedog-config
+        - name: NEXT_PUBLIC_DD_APPLICATION_ID
+          valueFrom:
+            secretKeyRef:
+              key: dd_application_id
+              name: datadog-secret
+        - name: NEXT_PUBLIC_DD_CLIENT_TOKEN
+          valueFrom:
+            secretKeyRef:
+              key: dd_client_token
+              name: datadog-secret
+        - name: DD_ENV
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.labels['tags.datadoghq.com/env']
+        - name: DD_SERVICE
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.labels['tags.datadoghq.com/service']
+        - name: DD_VERSION
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.labels['tags.datadoghq.com/version']
+        - name: DD_RUNTIME_METRICS_ENABLED
+          value: 'true'
+        - name: DD_PROFILING_ENABLED
+          value: 'true'
+        - name: DD_PROFILING_ALLOCATION_ENABLED
+          value: 'true'
+        - name: DD_PROFILING_TIMELINE_ENABLED
+          value: 'true'
+        - name: OTEL_EXPORTER_OTLP_ENDPOINT
+          value: http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318
+        - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
+          value: delta
+        - name: OTEL_SEMCONV_STABILITY_OPT_IN
+          value: http,database,rpc,messaging
+        - name: OTEL_SERVICE_NAME
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
+        - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
+        - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
+        - name: OTEL_RESOURCE_ATTRIBUTES_K8S_CLUSTER_NAME
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.annotations['resource.opentelemetry.io/k8s.cluster.name']
+        - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.namespace
+        - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.name
+        - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.uid
+        - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: spec.nodeName
+        - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME
+          value: frontend
+        - name: OTEL_RESOURCE_ATTRIBUTES
+          value: service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION),deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.cluster.name=$(OTEL_RESOURCE_ATTRIBUTES_K8S_CLUSTER_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME)
+        - name: OTEL_TRACES_EXPORTER
+          value: otlp
+        - name: DD_TRACE_OTEL_ENABLED
+          value: 'true'
+        - name: DD_METRICS_OTEL_ENABLED
+          value: 'true'
+        - name: DD_TRACE_OTEL_SEMANTICS_ENABLED
+          value: 'true'
+        - name: DD_LOGS_INJECTION
+          value: 'true'
+        - name: DD_LOGS_OTEL_ENABLED
+          value: 'false'
+        - name: OTEL_TRACES_SPAN_METRICS_ENABLED
+          value: 'false'
+        image: storedog-dryrun/frontend:ddot
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          failureThreshold: 5
+          httpGet:
+            path: /
+            port: 3000
+            scheme: HTTP
+          initialDelaySeconds: 40
+          periodSeconds: 30
+          successThreshold: 1
+          timeoutSeconds: 1
+        name: frontend
+        ports:
+        - containerPort: 3000
+          protocol: TCP
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /
+            port: 3000
+            scheme: HTTP
+          initialDelaySeconds: 30
+          periodSeconds: 20
+          successThreshold: 1
+          timeoutSeconds: 5
+        resources:
+          limits:
+            memory: 2Gi
+          requests:
+            cpu: 100m
+            memory: 256Mi
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /var/run/datadog
+          name: apmsocketpath
+        - mountPath: /app/featureFlags.config.json
+          name: feature-flags-config
+          subPath: featureFlags.config.json
+      dnsPolicy: ClusterFirst
+      initContainers:
+      - command:
+        - sh
+        - -c
+        - until nc -z backend 4000; do echo waiting for backend; sleep 2; done;
+        image: busybox:1.37.0
+        imagePullPolicy: IfNotPresent
+        name: wait-for-backend
+        resources: {}
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 30
+      volumes:
+      - hostPath:
+          path: /var/run/datadog/
+          type: ''
+        name: apmsocketpath
+      - configMap:
+          defaultMode: 420
+          name: feature-flags-config
+        name: feature-flags-config

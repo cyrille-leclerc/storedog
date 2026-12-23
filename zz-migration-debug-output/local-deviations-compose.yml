@@ -1,0 +1,36 @@
+# Local deviations of the dry run, not part of the change
+services:
+  dd-agent:
+    environment:
+      # Baseline only sent data with DD_SITE: docker-compose.yml didn't pass it to the Datadog Agent
+      - DD_SITE=${DD_SITE}
+      # Other projects run on this Docker host: collect only the containers of this project
+      - DD_CONTAINER_EXCLUDE=name:.* image:.*
+      - DD_CONTAINER_INCLUDE=name:^storedog-skill-
+  service-proxy:
+    image: storedog-dryrun/nginx:base
+    ports: !override []   # port 443 is in use on this machine; curl runs in the Compose network
+  puppeteer:
+    profiles: ["puppeteer"]   # amd64 Chrome crashes under emulation on arm64 (finding F6 of dry run #4)
+  traffic:
+    image: curlimages/curl:8.17.0
+    depends_on: [frontend]
+    networks: [storedog-network]
+    environment: [DD_TRACE_ENABLED=false]
+    command:
+      - sh
+      - -c
+      - |
+        while true; do
+          for p in / /products /api/ads /services/ads/ads /services/discounts/discount /services/backend/api/v2/storefront/products '/services/discounts/discount?broken=1' /services/ads/nope; do
+            curl -s -m 20 -o /dev/null "http://service-proxy$$p"
+          done
+          sleep 2
+        done
+  # Local builds: the published images of this release are amd64 only, and :latest matches newer code
+  frontend: { image: "storedog-dryrun/frontend:base" }
+  backend: { image: "storedog-dryrun/backend:base" }
+  worker: { image: "storedog-dryrun/backend:base" }
+  postgres: { image: "storedog-dryrun/postgres:base" }
+  discounts: { image: "storedog-dryrun/discounts:${TAG_MIGRATED}" }
+  ads: { image: "storedog-dryrun/ads-java:${TAG_MIGRATED}" }

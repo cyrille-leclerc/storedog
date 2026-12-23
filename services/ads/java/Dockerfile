@@ -30,6 +30,6 @@ ENV APP_HOME=/usr/app/ \
 WORKDIR $APP_HOME
 COPY --from=temp_build_image $APP_HOME/build/libs/*.jar store-ads.jar
 
-RUN wget -O dd-java-agent.jar 'https://dtdg.co/latest-java-tracer'
+RUN wget -O dd-java-agent.jar 'https://repo1.maven.org/maven2/com/datadoghq/dd-java-agent/1.70.0/dd-java-agent-1.70.0.jar'
 
 ENTRYPOINT ["java", "-javaagent:/usr/app/dd-java-agent.jar", "-jar", "store-ads.jar"]

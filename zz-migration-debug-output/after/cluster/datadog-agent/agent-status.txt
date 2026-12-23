@@ -1,0 +1,918 @@
+2026-12-23 10:05:13 UTC | CORE | INFO | (pkg/util/log/log.go:748 in func1) | github.com/DataDog/datadog-agent/pkg/collector/python/init.go:338 Using '/opt/datadog-agent/embedded' as Python home
+2026-12-23 10:05:13 UTC | CORE | INFO | (pkg/util/log/log.go:743 in func1) | github.com/DataDog/datadog-agent/pkg/config/setup/config.go:529 Starting to load the configuration
+2026-12-23 10:05:13 UTC | CORE | WARN | (pkg/util/log/log.go:788 in func1) | github.com/DataDog/datadog-agent/pkg/config/setup/config.go:539 Unknown environment variable: DD_PROCESS_CONFIG_RUN_IN_CORE_AGENT_ENABLED
+2026-12-23 10:05:13 UTC | CORE | INFO | (pkg/util/log/log.go:743 in func1) | github.com/DataDog/datadog-agent/pkg/config/setup/config.go:166 Loading proxy settings
+2026-12-23 10:05:13 UTC | CORE | WARN | (pkg/util/log/log.go:794 in func1) | github.com/DataDog/datadog-agent/pkg/config/setup/config.go:233 Set('proxy.no_proxy'): converting value from []interface {} to []string to match default type
+2026-12-23 10:05:13 UTC | CORE | INFO | (pkg/util/log/log.go:743 in func1) | github.com/DataDog/datadog-agent/pkg/config/setup/config.go:687 Starting to resolve secrets
+2026-12-23 10:05:13 UTC | CORE | INFO | (pkg/util/log/log.go:743 in func1) | github.com/DataDog/datadog-agent/pkg/config/setup/config.go:738 Finished resolving secrets
+2026-12-23 10:05:13 UTC | CORE | WARN | (pkg/util/log/log.go:788 in func1) | github.com/DataDog/datadog-agent/pkg/config/env/environment_detection.go:126 Deactivating Autoconfig will disable most components. It's recommended to use autoconfig_exclude_features and autoconfig_include_features to activate/deactivate features selectively
+2026-12-23 10:05:13 UTC | CORE | INFO | (pkg/config/setup/config.go:529 in loadCustom) | Starting to load the configuration
+2026-12-23 10:05:13 UTC | CORE | WARN | (pkg/api/security/cert/cert_getter.go:37 in getCertFilepath) | IPC cert/key created or retrieved next to auth_token_file_path location: /etc/datadog-agent/auth/ipc_cert.pem
+2026-12-23 10:05:13 UTC | CORE | WARN | (pkg/api/security/cert/cert_getter.go:37 in getCertFilepath) | IPC cert/key created or retrieved next to auth_token_file_path location: /etc/datadog-agent/auth/ipc_cert.pem
+Getting the status from the agent.
+
+2026-12-23 10:05:13 UTC | CORE | INFO | (comp/core/ipc/impl/ipc.go:200 in printAuthSignature) | successfully loaded the IPC auth primitives (fingerprint: 67b5ceafb04e9406)
+===============
+Agent (v7.85.5)
+===============
+  Status date: 2026-12-23 10:05:13.237 UTC (1798020313237)
+  Agent start: 2026-12-23 09:46:39.133 UTC (1798019199133)
+  Pid: 1
+  Go Version: go1.26.11
+  Python Version: 3.13.18
+  Build arch: arm64
+  Agent flavor: agent
+  FIPS Mode: not available
+  Log File: /var/log/datadog/agent.log
+  Log Level: info
+
+  Paths
+  =====
+    Config File: /etc/datadog-agent/datadog.yaml
+    conf.d: /etc/datadog-agent/conf.d
+    checks.d: /etc/datadog-agent/checks.d
+
+========
+Hostname
+========
+
+  cluster-name: storedog-k8s
+  host_aliases: [lima-rancher-desktop-storedog-k8s]
+  hostname: lima-rancher-desktop
+  hostname-resolution-version: 1
+  socket-fqdn: datadog-agent-qwqdz
+  socket-hostname: datadog-agent-qwqdz
+  host tags:
+    cluster_name:storedog-k8s
+    env:storedog-skill-k8s
+    kube_cluster_name:storedog-k8s
+    kube_node:lima-rancher-desktop
+    kube_node_role:control-plane
+    orch_cluster_id:a09c30aa-aca5-414a-8c26-7ba21e7c3a5c
+  hostname provider: container
+  unused hostname providers:
+    'hostname' configuration/environment: hostname is empty
+    'hostname_file' configuration/environment: 'hostname_file' configuration is not enabled
+    aws: not retrieving hostname from AWS: the host is not an ECS instance and other providers already retrieve non-default hostnames
+    azure: azure_hostname_style is set to 'os'
+    fargate: agent is not running in sidecar mode
+    fqdn: FQDN hostname is not usable
+    gce: unable to retrieve hostname from GCE: cloud provider is disabled by configuration
+    os: OS hostname is not usable
+
+
+Host Info
+=========
+  bootTime: 2026-12-23 09:17:37 UTC (1798017457000)
+  hostId: 5c8ccd4f-a2d6-5c49-a598-3cb7308d4734
+  kernelArch: aarch64
+  kernelVersion: 6.18.60-0-virt
+  os: linux
+  procs: 421
+  uptime: 29m3s
+  virtualizationRole: guest
+  virtualizationSystem: docker
+
+
+======
+Clocks
+======
+
+NTP offset: -1.379ms
+Intake offset: -989.191ms
+
+=================
+HA Agent Metadata
+=================
+
+
+========
+Metadata
+========
+
+  agent_startup_time_ms: 1798019199156
+  agent_version: 7.85.5
+  application_monitoring_config: []
+  application_monitoring_config_fleet: []
+  auto_instrumentation_modes: []
+  config_apm_dd_url: 
+  config_dd_url: https://app.datadoghq.com
+  config_eks_fargate: false
+  config_id: 
+  config_logs_dd_url: 
+  config_logs_socks5_proxy_address: 
+  config_no_proxy: [169.254.169.254 100.100.100.200]
+  config_process_dd_url: 
+  config_proxy_http: 
+  config_proxy_https: 
+  config_site: datadoghq.eu
+  diagnostics: map[connectivity:[{success Agent package yum  map[endpoint:https://yum.datadoghq.com]} {success Agent installation  map[endpoint:https://install.datadoghq.com]} {success Agent package apt  map[endpoint:https://apt.datadoghq.com]} {success Agent keys  map[endpoint:https://keys.datadoghq.com]} {success LLM obs  map[endpoint:https://llmobs-intake.datadoghq.eu./api/v2/llmobs]} {success APM traces  map[endpoint:https://trace.agent.datadoghq.eu./_health]} {success Remote configuration  map[endpoint:https://config.datadoghq.eu./_health]} {success Connectivity to https://dbm-metrics-intake.datadoghq.eu./api/v2/databasequery  map[]} {success Connectivity to https://dbm-metrics-intake.datadoghq.eu./api/v2/dbmmetrics  map[]} {success Connectivity to https://dbm-metrics-intake.datadoghq.eu./api/v2/dbmmetadata  map[]} {success Connectivity to https://dbm-metrics-intake.datadoghq.eu./api/v2/dbmactivity  map[]} {success Connectivity to https://dbm-metrics-intake.datadoghq.eu./api/v2/dbmhealth  map[]} {success Connectivity to https://dbm-metrics-intake.datadoghq.eu./api/v2/dbmcolumnstatistics  map[]} {success Connectivity to https://ndm-intake.datadoghq.eu./api/v2/ndm  map[]} {success Connectivity to https://snmp-traps-intake.datadoghq.eu./api/v2/ndmtraps  map[]} {success Connectivity to https://ndmflow-intake.datadoghq.eu./api/v2/ndmflow  map[]} {success Connectivity to https://ndm-intake.datadoghq.eu./api/v2/ndmconfig  map[]} {success Connectivity to https://netpath-intake.datadoghq.eu./api/v2/netpath  map[]} {success Connectivity to https://contlcycle-intake.datadoghq.eu./api/v2/contlcycle  map[]} {success Connectivity to https://contimage-intake.datadoghq.eu./api/v2/contimage  map[]} {success Connectivity to https://sbom-intake.datadoghq.eu./api/v2/sbom  map[]} {success Connectivity to https://resources-intake.datadoghq.eu./api/v2/genresources  map[]} {success Connectivity to https://http-synthetics.datadoghq.eu./api/v2/synthetics  map[]} {success Connectivity to https://trace.agent.datadoghq.eu./api/v2/data_streams_messages  map[]} {success Connectivity to https://app.datadoghq.eu./api/v1/series  map[]} {success Connectivity to https://app.datadoghq.eu./api/v1/check_run  map[]} {success Connectivity to https://app.datadoghq.eu./intake/  map[]} {success Connectivity to https://app.datadoghq.eu./api/v1/validate  map[]} {success Connectivity to https://app.datadoghq.eu./api/v1/metadata  map[]} {success Connectivity to https://app.datadoghq.eu./api/v2/series  map[]} {success Connectivity to https://app.datadoghq.eu./api/beta/sketches  map[]} {success Connectivity to https://7-85-5-flare.agent.datadoghq.eu./support/flare  map[]}]]
+  feature_apm_enabled: true
+  feature_auto_instrumentation_enabled: false
+  feature_container_images_enabled: true
+  feature_csm_vm_containers_enabled: false
+  feature_csm_vm_hosts_enabled: false
+  feature_cspm_enabled: false
+  feature_cspm_host_benchmarks_enabled: false
+  feature_cws_enabled: false
+  feature_cws_network_enabled: false
+  feature_cws_remote_config_enabled: false
+  feature_cws_security_profiles_enabled: false
+  feature_discovery_enabled: true
+  feature_discovery_service_map_enabled: false
+  feature_dynamic_instrumentation_enabled: false
+  feature_gpu_monitoring_enabled: false
+  feature_imdsv2_enabled: false
+  feature_logs_enabled: false
+  feature_network_path_connections_monitoring_enabled: false
+  feature_network_path_remote_config_enabled: false
+  feature_networks_enabled: false
+  feature_networks_http_enabled: false
+  feature_networks_https_enabled: false
+  feature_oom_kill_enabled: false
+  feature_otlp_enabled: false
+  feature_process_enabled: false
+  feature_process_language_detection_enabled: false
+  feature_processes_container_enabled: true
+  feature_remote_configuration_enabled: true
+  feature_remote_updates_enabled: true
+  feature_synthetics_collector_enabled: false
+  feature_tcp_queue_length_enabled: false
+  feature_traceroute_enabled: false
+  feature_usm_enabled: false
+  feature_usm_go_tls_enabled: false
+  feature_usm_http2_enabled: false
+  feature_usm_istio_enabled: false
+  feature_usm_kafka_enabled: false
+  feature_usm_postgres_enabled: false
+  feature_usm_redis_enabled: false
+  feature_windows_crash_detection_enabled: false
+  fips_mode: false
+  flavor: agent
+  fleet_policies_applied: []
+  hostname_source: container
+  infrastructure_mode: full
+  install_method_installer_version: v1.32.0
+  install_method_tool: datadog-operator
+  install_method_tool_version: helm
+  package_version: 7.85.5
+  system_probe_core_enabled: false
+  system_probe_gateway_lookup_enabled: false
+  system_probe_kernel_headers_download_enabled: false
+  system_probe_max_connections_per_message: 0
+  system_probe_prebuilt_fallback_enabled: false
+  system_probe_protocol_classification_enabled: false
+  system_probe_root_namespace_enabled: false
+  system_probe_runtime_compilation_enabled: false
+  system_probe_telemetry_enabled: false
+  system_probe_track_tcp_4_connections: false
+  system_probe_track_tcp_6_connections: false
+  system_probe_track_udp_4_connections: false
+  system_probe_track_udp_6_connections: false
+
+=========
+Collector
+=========
+
+
+  Running Checks
+  ==============
+
+    cert_manager (6.4.1)
+    --------------------
+      Instance ID: cert_manager:d2e64364f71a739 [OK]
+      Configuration Source: file:/etc/datadog-agent/conf.d/cert_manager.d/auto_conf.yaml[0]
+      Total Runs: 75
+      Metric Samples: Last Run: 20, Total: 1,500
+      Events: Last Run: 0, Total: 0
+      Service Checks: Last Run: 1, Total: 75
+      First Execution Time : 60ms
+      Average Execution Time : 3ms
+      Last Execution Date : 2026-12-23 10:05:12.624 UTC (1798020312624)
+      Last Successful Execution Date : 2026-12-23 10:05:12 UTC (1798020312000)
+      metadata:
+        config.source: /etc/datadog-agent/conf.d/cert_manager.d/auto_conf.yaml[0]
+
+
+    cloud_hostinfo
+    --------------
+      Instance ID: cloud_hostinfo [OK]
+      Configuration Source: file:/etc/datadog-agent/conf.d/cloud_hostinfo.d/conf.yaml.default[0]
+      Total Runs: 74
+      Metric Samples: Last Run: 0, Total: 0
+      Events: Last Run: 0, Total: 0
+      Service Checks: Last Run: 0, Total: 0
+      First Execution Time : 0s
+      Average Execution Time : 0s
+      Last Execution Date : 2026-12-23 10:05:11.617 UTC (1798020311617)
+      Last Successful Execution Date : 2026-12-23 10:05:11 UTC (1798020311000)
+      metadata:
+        config.source: /etc/datadog-agent/conf.d/cloud_hostinfo.d/conf.yaml.default[0]
+
+
+    container
+    ---------
+      Instance ID: container [OK]
+      Configuration Source: file:/etc/datadog-agent/conf.d/container.d/conf.yaml.default[0]
+      Total Runs: 74
+      Metric Samples: Last Run: 716, Total: 52,980
+      Events: Last Run: 0, Total: 0
+      Service Checks: Last Run: 0, Total: 0
+      First Execution Time : 14ms
+      Average Execution Time : 9ms
+      Last Execution Date : 2026-12-23 10:05:03.62 UTC (1798020303620)
+      Last Successful Execution Date : 2026-12-23 10:05:03 UTC (1798020303000)
+      metadata:
+        config.source: /etc/datadog-agent/conf.d/container.d/conf.yaml.default[0]
+
+
+    container_image
+    ---------------
+      Instance ID: container_image [OK]
+      Long Running Check: true
+      Configuration Source: file:/etc/datadog-agent/conf.d/container_image.d/conf.yaml.default[0]
+      Total Metric Samples: 0
+      Total Events: 0
+      Total container-images: 20
+      Total Service Checks: 0
+      metadata:
+        config.source: /etc/datadog-agent/conf.d/container_image.d/conf.yaml.default[0]
+
+
+    container_lifecycle
+    -------------------
+      Instance ID: container_lifecycle [OK]
+      Long Running Check: true
+      Configuration Source: file:/etc/datadog-agent/conf.d/container_lifecycle.d/conf.yaml.default[0]
+      Total Metric Samples: 0
+      Total Events: 0
+      Total container-lifecycle: 26
+      Total Service Checks: 0
+      metadata:
+        config.source: /etc/datadog-agent/conf.d/container_lifecycle.d/conf.yaml.default[0]
+
+
+    cpu
+    ---
+      Instance ID: cpu [OK]
+      Configuration Source: file:/etc/datadog-agent/conf.d/cpu.d/conf.yaml.default[0]
+      Total Runs: 74
+      Metric Samples: Last Run: 19, Total: 1,399
+      Events: Last Run: 0, Total: 0
+      Service Checks: Last Run: 0, Total: 0
+      First Execution Time : 1ms
+      Average Execution Time : 0s
+      Last Execution Date : 2026-12-23 10:05:09.619 UTC (1798020309619)
+      Last Successful Execution Date : 2026-12-23 10:05:09 UTC (1798020309000)
+      metadata:
+        config.source: /etc/datadog-agent/conf.d/cpu.d/conf.yaml.default[0]
+
+
+    datadog_cluster_agent (6.6.0)
+    -----------------------------
+      Instance ID: datadog_cluster_agent:2196c58b7bc7a15d [OK]
+      Configuration Source: file:/etc/datadog-agent/conf.d/datadog_cluster_agent.d/auto_conf.yaml[0]
+      Total Runs: 74
+      Metric Samples: Last Run: 140, Total: 10,015
+      Events: Last Run: 0, Total: 0
+      Service Checks: Last Run: 1, Total: 74
+      First Execution Time : 5ms
+      Average Execution Time : 10ms
+      Last Execution Date : 2026-12-23 10:05:09.626 UTC (1798020309626)
+      Last Successful Execution Date : 2026-12-23 10:05:09 UTC (1798020309000)
+      metadata:
+        config.source: /etc/datadog-agent/conf.d/datadog_cluster_agent.d/auto_conf.yaml[0]
+
+
+    discovery
+    ---------
+      Instance ID: discovery [OK]
+      Configuration Source: file:/etc/datadog-agent/conf.d/discovery.d/conf.yaml.default[0]
+      Total Runs: 19
+      Metric Samples: Last Run: 0, Total: 0
+      Events: Last Run: 0, Total: 0
+      Service Checks: Last Run: 0, Total: 0
+      First Execution Time : 0s
+      Average Execution Time : 0s
+      Last Execution Date : 2026-12-23 10:04:42.72 UTC (1798020282720)
+      Last Successful Execution Date : 2026-12-23 10:04:42 UTC (1798020282000)
+      metadata:
+        config.source: /etc/datadog-agent/conf.d/discovery.d/conf.yaml.default[0]
+
+
+    disk
+    ----
+      Instance ID: disk:67cc0574430a16ba [OK]
+      Configuration Source: file:/etc/datadog-agent/conf.d/disk.d/conf.yaml.default[0]
+      Total Runs: 74
+      Metric Samples: Last Run: 302, Total: 22,348
+      Events: Last Run: 0, Total: 0
+      Service Checks: Last Run: 0, Total: 0
+      First Execution Time : 11ms
+      Average Execution Time : 7ms
+      Last Execution Date : 2026-12-23 10:05:01.623 UTC (1798020301623)
+      Last Successful Execution Date : 2026-12-23 10:05:01 UTC (1798020301000)
+      metadata:
+        config.source: /etc/datadog-agent/conf.d/disk.d/conf.yaml.default[0]
+
+
+    docker
+    ------
+      Instance ID: docker [OK]
+      Configuration Source: file:/etc/datadog-agent/conf.d/docker.d/conf.yaml.default[0]
+      Total Runs: 74
+      Metric Samples: Last Run: 121, Total: 8,972
+      Events: Last Run: 1, Total: 29
+      Service Checks: Last Run: 1, Total: 74
+      First Execution Time : 353ms
+      Average Execution Time : 331ms
+      Last Execution Date : 2026-12-23 10:05:08.94 UTC (1798020308940)
+      Last Successful Execution Date : 2026-12-23 10:05:08 UTC (1798020308000)
+      metadata:
+        config.source: /etc/datadog-agent/conf.d/docker.d/conf.yaml.default[0]
+
+
+    file_handle
+    -----------
+      Instance ID: file_handle [OK]
+      Configuration Source: file:/etc/datadog-agent/conf.d/file_handle.d/conf.yaml.default[0]
+      Total Runs: 74
+      Metric Samples: Last Run: 5, Total: 370
+      Events: Last Run: 0, Total: 0
+      Service Checks: Last Run: 0, Total: 0
+      First Execution Time : 0s
+      Average Execution Time : 0s
+      Last Execution Date : 2026-12-23 10:05:00.618 UTC (1798020300618)
+      Last Successful Execution Date : 2026-12-23 10:05:00 UTC (1798020300000)
+      metadata:
+        config.source: /etc/datadog-agent/conf.d/file_handle.d/conf.yaml.default[0]
+
+
+    io
+    --
+      Instance ID: io [OK]
+      Configuration Source: file:/etc/datadog-agent/conf.d/io.d/conf.yaml.default[0]
+      Total Runs: 74
+      Metric Samples: Last Run: 106, Total: 7,772
+      Events: Last Run: 0, Total: 0
+      Service Checks: Last Run: 0, Total: 0
+      First Execution Time : 0s
+      Average Execution Time : 4ms
+      Last Execution Date : 2026-12-23 10:05:07.625 UTC (1798020307625)
+      Last Successful Execution Date : 2026-12-23 10:05:07 UTC (1798020307000)
+      metadata:
+        config.source: /etc/datadog-agent/conf.d/io.d/conf.yaml.default[0]
+
+
+    kubelet
+    -------
+      Instance ID: kubelet [OK]
+      Configuration Source: file:/etc/datadog-agent/conf.d/kubelet.d/conf.yaml.default[0]
+      Total Runs: 56
+      Metric Samples: Last Run: 1,312, Total: 73,309
+      Events: Last Run: 0, Total: 0
+      Service Checks: Last Run: 5, Total: 280
+      First Execution Time : 440ms
+      Average Execution Time : 309ms
+      Last Execution Date : 2026-12-23 10:05:03.001 UTC (1798020303001)
+      Last Successful Execution Date : 2026-12-23 10:05:03 UTC (1798020303000)
+      metadata:
+        config.source: /etc/datadog-agent/conf.d/kubelet.d/conf.yaml.default[0]
+
+
+    load
+    ----
+      Instance ID: load [OK]
+      Configuration Source: file:/etc/datadog-agent/conf.d/load.d/conf.yaml.default[0]
+      Total Runs: 74
+      Metric Samples: Last Run: 6, Total: 444
+      Events: Last Run: 0, Total: 0
+      Service Checks: Last Run: 0, Total: 0
+      First Execution Time : 0s
+      Average Execution Time : 0s
+      Last Execution Date : 2026-12-23 10:04:59.618 UTC (1798020299618)
+      Last Successful Execution Date : 2026-12-23 10:04:59 UTC (1798020299000)
+      metadata:
+        config.source: /etc/datadog-agent/conf.d/load.d/conf.yaml.default[0]
+
+
+    memory
+    ------
+      Instance ID: memory [OK]
+      Configuration Source: file:/etc/datadog-agent/conf.d/memory.d/conf.yaml.default[0]
+      Total Runs: 74
+      Metric Samples: Last Run: 20, Total: 1,480
+      Events: Last Run: 0, Total: 0
+      Service Checks: Last Run: 0, Total: 0
+      First Execution Time : 0s
+      Average Execution Time : 0s
+      Last Execution Date : 2026-12-23 10:05:06.618 UTC (1798020306618)
+      Last Successful Execution Date : 2026-12-23 10:05:06 UTC (1798020306000)
+      metadata:
+        config.source: /etc/datadog-agent/conf.d/memory.d/conf.yaml.default[0]
+
+
+    network
+    -------
+      Instance ID: network [OK]
+      Configuration Source: file:/etc/datadog-agent/conf.d/network.d/conf.yaml.default[0]
+      Total Runs: 74
+      Metric Samples: Last Run: 536, Total: 39,696
+      Events: Last Run: 0, Total: 0
+      Service Checks: Last Run: 0, Total: 0
+      First Execution Time : 1ms
+      Average Execution Time : 1ms
+      Last Execution Date : 2026-12-23 10:04:58.62 UTC (1798020298620)
+      Last Successful Execution Date : 2026-12-23 10:04:58 UTC (1798020298000)
+      metadata:
+        config.source: /etc/datadog-agent/conf.d/network.d/conf.yaml.default[0]
+
+
+    nginx (10.0.0)
+    --------------
+      Instance ID: nginx:1a20fe57d1e519c9 [OK]
+      Configuration Source: container:docker://0b2e8262e6664efc8f98c3e0b05ac2f78fb05b230ea4406f8d144cd68d7ec8a6[0]
+      Total Runs: 8
+      Metric Samples: Last Run: 7, Total: 56
+      Events: Last Run: 0, Total: 0
+      Service Checks: Last Run: 1, Total: 8
+      First Execution Time : 2ms
+      Average Execution Time : 2ms
+      Last Execution Date : 2026-12-23 10:05:04.621 UTC (1798020304621)
+      Last Successful Execution Date : 2026-12-23 10:05:04 UTC (1798020304000)
+      metadata:
+        config.source: docker://0b2e8262e6664efc8f98c3e0b05ac2f78fb05b230ea4406f8d144cd68d7ec8a6[0]
+        version.major: 1
+        version.minor: 28
+        version.patch: 0
+        version.raw: 1.28.0
+        version.scheme: semver
+
+
+    ntp
+    ---
+      Instance ID: ntp:3c427a42a70bbf8 [OK]
+      Configuration Source: file:/etc/datadog-agent/conf.d/ntp.d/conf.yaml.default[0]
+      Total Runs: 2
+      Metric Samples: Last Run: 2, Total: 4
+      Events: Last Run: 0, Total: 0
+      Service Checks: Last Run: 1, Total: 2
+      First Execution Time : 232ms
+      Average Execution Time : 352ms
+      Last Execution Date : 2026-12-23 10:01:43.195 UTC (1798020103195)
+      Last Successful Execution Date : 2026-12-23 10:01:43 UTC (1798020103000)
+      metadata:
+        config.source: /etc/datadog-agent/conf.d/ntp.d/conf.yaml.default[0]
+
+
+    openmetrics (7.4.1)
+    -------------------
+      Instance ID: openmetrics:datadog.operator:f83fb046812cc0f [OK]
+      Configuration Source: container:docker://ae6f80270c2c2f2f27c3ee659518f443954db75fcd788ecc981f6ddaab2efae8[0]
+      Total Runs: 74
+      Metric Samples: Last Run: 455, Total: 33,670
+      Events: Last Run: 0, Total: 0
+      Service Checks: Last Run: 1, Total: 74
+      First Execution Time : 27ms
+      Average Execution Time : 11ms
+      Last Execution Date : 2026-12-23 10:05:03.629 UTC (1798020303629)
+      Last Successful Execution Date : 2026-12-23 10:05:03 UTC (1798020303000)
+      metadata:
+        config.source: docker://ae6f80270c2c2f2f27c3ee659518f443954db75fcd788ecc981f6ddaab2efae8[0]
+
+
+    postgres (23.14.0)
+    ------------------
+      Instance ID: postgres:1f9b5cad03acec42 [OK]
+      Configuration Source: container:docker://b517f41e277905ecf2cdd4104b3eff7c88e8faadf0930caac5dfb8c649bb8909[0]
+      Total Runs: 60
+      Metric Samples: Last Run: 204, Total: 12,237
+      Events: Last Run: 0, Total: 0
+      Database Monitoring Metadata Samples: Last Run: 1, Total: 3
+      Service Checks: Last Run: 1, Total: 60
+      First Execution Time : 34ms
+      Average Execution Time : 16ms
+      Last Execution Date : 2026-12-23 10:04:58.639 UTC (1798020298639)
+      Last Successful Execution Date : 2026-12-23 10:04:58 UTC (1798020298000)
+      metadata:
+        config.source: docker://b517f41e277905ecf2cdd4104b3eff7c88e8faadf0930caac5dfb8c649bb8909[0]
+        resolved_hostname: 10.42.0.107
+        version.major: 15
+        version.minor: 20
+        version.patch: 0
+        version.raw: 15.20
+        version.scheme: semver
+
+
+    redisdb (8.10.0)
+    ----------------
+      Instance ID: redisdb:b2003280b324197b [OK]
+      Configuration Source: container:docker://dca9040edb16cc42313404dde8bb885b45760fce9f7ca2ad1a3a2bfe628ee7f7[0]
+      Total Runs: 60
+      Metric Samples: Last Run: 107, Total: 6,420
+      Events: Last Run: 0, Total: 0
+      Service Checks: Last Run: 1, Total: 60
+      First Execution Time : 7ms
+      Average Execution Time : 7ms
+      Last Execution Date : 2026-12-23 10:05:05.621 UTC (1798020305621)
+      Last Successful Execution Date : 2026-12-23 10:05:05 UTC (1798020305000)
+      metadata:
+        config.source: docker://dca9040edb16cc42313404dde8bb885b45760fce9f7ca2ad1a3a2bfe628ee7f7[0]
+        version.major: 6
+        version.minor: 2
+        version.patch: 24
+        version.raw: 6.2.24
+        version.scheme: semver
+
+
+    telemetry
+    ---------
+      Instance ID: telemetry [OK]
+      Configuration Source: file:/etc/datadog-agent/conf.d/telemetry.d/conf.yaml.default[0]
+      Total Runs: 74
+      Metric Samples: Last Run: 5, Total: 370
+      Events: Last Run: 0, Total: 0
+      Service Checks: Last Run: 0, Total: 0
+      First Execution Time : 1ms
+      Average Execution Time : 2ms
+      Last Execution Date : 2026-12-23 10:05:05.621 UTC (1798020305621)
+      Last Successful Execution Date : 2026-12-23 10:05:05 UTC (1798020305000)
+      metadata:
+        config.source: /etc/datadog-agent/conf.d/telemetry.d/conf.yaml.default[0]
+
+
+    uptime
+    ------
+      Instance ID: uptime [OK]
+      Configuration Source: file:/etc/datadog-agent/conf.d/uptime.d/conf.yaml.default[0]
+      Total Runs: 75
+      Metric Samples: Last Run: 1, Total: 75
+      Events: Last Run: 0, Total: 0
+      Service Checks: Last Run: 0, Total: 0
+      First Execution Time : 0s
+      Average Execution Time : 0s
+      Last Execution Date : 2026-12-23 10:05:12.617 UTC (1798020312617)
+      Last Successful Execution Date : 2026-12-23 10:05:12 UTC (1798020312000)
+      metadata:
+        config.source: /etc/datadog-agent/conf.d/uptime.d/conf.yaml.default[0]
+
+  Check Worker Utilization
+  ========================
+    Total Workers: 4
+    Average Utilization: 1.5%
+
+    Top Workers (by utilization):
+      worker_4: 3.0%
+      worker_1: 2.0%
+      worker_2: 1.0%
+      worker_3: 0.0%
+
+==========
+Aggregator
+==========
+
+  Checks Metric Sample: 321,749
+  Dogstatsd Metric Sample: 223
+  Event: 30
+  Events Flushed: 30
+  Number Of Flushes: 74
+  Series Flushed: 299,381
+  Service Check: 804
+  Service Checks Flushed: 876
+  Database Monitoring Health Events: 4
+  Database Monitoring Metadata Samples: 4
+  container-images: 20
+  container-lifecycle: 26
+
+=========
+APM Agent
+=========
+
+  Status: Running
+  Pid: 1
+  Uptime: 1113 seconds
+  Mem alloc: 29,862,600 bytes
+  Hostname: lima-rancher-desktop
+  Receiver: 0.0.0.0:8126
+  UDS receiver: /var/run/datadog/apm.socket
+  Endpoints:
+    https://trace.agent.datadoghq.eu.
+
+  Receiver (previous minute)
+  ==========================
+    From ruby 3.1.7 (ruby-aarch64-linux), client 2.42.0 via uds
+      Traces received: 191 (1,778,350 bytes)
+      Spans received: 2870
+
+    From ruby 3.1.7 (ruby-aarch64-linux), client 2.42.0 via uds
+      Traces received: 92 (145,622 bytes)
+      Spans received: 220
+
+    From cpp 201703 (), client v1.0.0 via uds
+      Traces received: 518 (984,198 bytes)
+      Spans received: 518
+
+
+
+    Priority sampling rate for 'service:store-worker,env:storedog-skill-k8s': 100.0%
+
+  Writer (previous minute)
+  ========================
+    Traces: 10 payloads, 619 traces, 0 events, 200,016 bytes
+    Stats: 2 payloads, 6 stats buckets, 9,958 bytes
+
+  Trace Semantics
+  ===============
+    Source: embedded default
+    Content hash: sha256:d2d19e7f53f8d3cb4abe235d3a83b3dcb3399cadcc21cc2ebb5d5e724143b7f3
+    Version: v20260630131934-121850049
+
+=============
+Autodiscovery
+=============
+
+  Enabled Features
+  ================
+    docker
+    kubernetes
+    process
+
+=====================
+Datadog Cluster Agent
+=====================
+
+    - Datadog Cluster Agent endpoint detected: https://10.43.58.29:5005
+    Successfully connected to the Datadog Cluster Agent.
+    - Running: 7.85.5+commit.d836a175
+
+=============
+Delegatedauth
+=============
+
+Delegated Authentication is not enabled
+
+=========
+Endpoints
+=========
+
+  https://app.datadoghq.eu. - API Key ending with:
+      - 8da2
+
+================
+Fleet Automation
+================
+
+
+  Fleet Management is disabled
+
+  Remote Management Status:    Enabled
+  Datadog Installer Status:    Not running
+
+
+=========
+Forwarder
+=========
+
+  Transactions
+  ============
+    Cluster: 0
+    ClusterRole: 0
+    ClusterRoleBinding: 0
+    ConfigMap: 0
+    CronJob: 0
+    CustomResource: 0
+    CustomResourceDefinition: 0
+    DaemonSet: 0
+    Deployment: 0
+    Dropped: 0
+    ECSTask: 0
+    EndpointSlice: 0
+    HighPriorityQueueFull: 0
+    HorizontalPodAutoscaler: 0
+    Ingress: 0
+    Job: 0
+    KubeletConfiguration: 0
+    LimitRange: 0
+    Namespace: 0
+    NetworkPolicy: 0
+    Node: 0
+    OrchestratorManifest: 0
+    PersistentVolume: 0
+    PersistentVolumeClaim: 0
+    Pod: 0
+    PodDisruptionBudget: 0
+    ReplicaSet: 0
+    Requeued: 0
+    Retried: 0
+    RetryQueueSize: 0
+    Role: 0
+    RoleBinding: 0
+    Service: 0
+    ServiceAccount: 0
+    StatefulSet: 0
+    StorageClass: 0
+    VerticalPodAutoscaler: 0
+
+  Transaction Successes
+  =====================
+    Total number: 519
+    Successes By Endpoint:
+      check_run_v1: 74
+      intake: 23
+      metadata_v1: 15
+      process: 333
+      series_v3: 74
+
+  On-disk storage
+  ===============
+    On-disk storage is disabled. Configure `forwarder_storage_max_size_in_bytes` to enable it.
+
+  API Keys status
+  ===============
+    API key ending with <redacted>: <redacted>
+
+===============
+Health Platform
+===============
+
+Health Platform is disabled. Set `health_platform.enabled: true` to enable it.
+
+=========
+JMX Fetch
+=========
+
+  Information
+  ==================
+  Initialized checks
+  ==================
+    no checks
+
+  Failed checks
+  =============
+    no checks
+
+
+==========
+Logs Agent
+==========
+
+  Logs Agent is not running
+
+==========
+OTel Agent
+==========
+
+
+  Status: Not running or unreachable on https://localhost:7777.
+  Error: OTel Agent is not enabled.
+
+====
+OTLP
+====
+
+  Status: Not enabled
+  Collector status: Not running
+
+
+
+=====================
+Private Action Runner
+=====================
+Status: Disabled
+
+=============
+Process Agent
+=============
+
+  Status: Not running or unreachable
+
+=================
+Process Component
+=================
+
+
+  Enabled Checks: [service_discovery]
+  System Probe Process Module Status: Not running
+  Process Language Detection Enabled: False
+
+  =================
+  Process Endpoints
+  =================
+    https://process.datadoghq.eu. - API Key ending with:
+        - 8da2
+
+  =========
+  Collector
+  =========
+    Last collection time: 2026-12-23 10:05:12
+    Docker socket: 
+    Number of processes: 283
+    Number of containers: 28
+    Process Queue length: 0
+    RTProcess Queue length: 0
+    Connections Queue length: 0
+    Event Queue length: 0
+    Process Bytes enqueued: 0
+    RTProcess Bytes enqueued: 0
+    Connections Bytes enqueued: 0
+    Event Bytes enqueued: 0
+    Drop Check Payloads: []
+    Number of submission errors: 0
+
+  ==========
+  Extractors
+  ==========
+
+    Workloadmeta
+    ============
+      Cache size: 0
+      Stale diffs discarded: 0
+      Diffs dropped: 0
+
+=============
+Remote Agents
+=============
+
+2 remote agent(s) registered:
+
+  Name: Agent Data Plane
+  Flavor: agent_data_plane
+  Session ID: fa8f05b3-7b4d-4f23-b14b-d2c6771e8103
+  ----------------
+  Last seen: 1.719861167s ago
+
+  Name: Trace Agent (remoteagent)
+  Flavor: trace_agent
+  Session ID: 68a979bc-23ed-491c-ab19-4fdd345b270b
+  -------------------------
+  Last seen: 12.267083ms ago
+
+================
+Agent Data Plane
+================
+
+Architecture: aarch64-unknown-linux-gnu
+Built Against Agent Version: 7.83.3-full
+Git Commit: "************************************<redacted>"
+Started: 2026-12-23T09:46:41.620112321+00:00
+Version: 1.7.3
+
+  DogStatsD
+  ---------
+  Event Packets: 0
+  Event Parse Errors: 0
+  Metric Packets: 45415
+  Metric Parse Errors: 0
+  Service Check Packets: 2
+  Service Check Parse Errors: 0
+  Udp Bytes: 11061146
+  Udp Packet Reading Errors: 0
+  Udp Packets: 15295
+  Uds Bytes: 242645
+  Uds Packet Reading Errors: 0
+  Uds Packets: 381
+  Forwarder
+  ---------
+  Errors: 0
+  HTTP Errors: 0
+  Requeued: 0
+  Retried: 0
+  Retry Queue Size: 0
+  Success: 151
+  Success by Endpoint: check_run_v1: 74
+  Success by Endpoint: series_v3: 74
+  Success by Endpoint: sketches_v2: 3
+====================
+Remote Configuration
+====================
+
+
+Organization enabled: True
+API Key: <redacted>
+Last error: None
+
+
+
+=======
+Secrets
+=======
+
+No secret_backend_command set: secrets feature is not enabled
+===
+SSI
+===
+
+    SSI is not enabled.
+
+
+============
+System Probe
+============
+
+
+========================
+Transport Proxy Warnings
+========================
+
+  No Transport Proxy Warnings
+

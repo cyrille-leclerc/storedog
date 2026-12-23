@@ -1,0 +1,65 @@
+== store-ads
+     36 spring.handler | server | spring-web-controller | ResourceHttpRequestHandler.handleRequest
+     12 spring.handler | server | spring-web-controller | BasicErrorController.error
+     12 servlet.request | server | tomcat-server | GET /error
+      3 repository.operation | client | spring-data | AdvertisementRepository.save
+      3 postgresql.query | client | java-jdbc-prepared_statement | insert into advertisement ( click_url, name, path ) values ( ? )
+      2 postgresql.query | client | java-jdbc-statement | select string_agg ( word, ? ) from pg_catalog.pg_get_keywords ( ) where word <> ALL ( ? :: text [ ] 
+      2 postgresql.query | client | java-jdbc-statement | postgresql.query
+      2 postgresql.query | client | java-jdbc-statement | SHOW TRANSACTION ISOLATION LEVEL
+      1 repository.operation | client | spring-data | AdvertisementRepository.count
+      1 postgresql.query | client | java-jdbc-statement | select version ( )
+      1 postgresql.query | client | java-jdbc-statement | select current_schema ( )
+      1 postgresql.query | client | java-jdbc-statement | select current_catalog
+== store-discounts
+     94 postgres.query | client | psycopg | SELECT discount_type.id, discount_type.name, discount_type.influencer_id, discount_type.discount_query FROM discou
+     93 postgres.query | client | psycopg | SELECT influencer.id, influencer.name FROM influencer WHERE influencer.id = ?
+      2 postgres.connection.rollback | client | psycopg | postgres.connection.rollback
+      1 flask_sqlalchemy.extension.teardown_session | - | flask | flask_sqlalchemy.extension._teardown_session
+      1 flask_cors.extension.cors_after_request | - | flask | flask_cors.extension.cors_after_request
+      1 flask.response | - | flask | flask.response
+      1 flask.request | server | flask | GET /discount
+      1 flask.process_response | - | flask | flask.process_response
+      1 flask.jsonify | - | flask | flask.jsonify
+      1 flask.do_teardown_request | - | flask | flask.do_teardown_request
+      1 flask.do_teardown_appcontext | - | flask | flask.do_teardown_appcontext
+      1 flask.dispatch_request | - | flask | flask.dispatch_request
+== store-frontend-api
+     39 http.request | client | http | GET
+     39 http.request | client | fetch | GET
+     23 tcp.connect | client | net | service-proxy:80
+     23 dns.lookup | client | dns | service-proxy
+     11 web.request | server | http | GET /api/pages/[slug]
+     11 web.request | server | http | GET /[...pages]
+     11 next.request | server | next | GET /api/pages/[slug]
+     11 next.request | server | next | GET /[...pages]
+      4 web.request | server | http | GET /api/taxonomies
+      4 web.request | server | http | GET /api/products
+      4 web.request | server | http | GET /api/pages
+      4 next.request | server | next | GET /api/taxonomies
+== store-backend
+     94 rails.cache | internal | active_support | GET
+     13 postgres.query | client | active_record | SELECT spree_stores . * FROM spree_stores WHERE spree_stores . deleted_at IS ? AND ( url like ? ) ORDER BY s
+     13 pg.exec.params | client | pg | SELECT spree_stores . * FROM spree_stores WHERE spree_stores . deleted_at IS ? AND ( url like ? ) ORDER BY spree_stores
+     13 active_record.instantiation | internal | active_record | Spree::Store
+      5 rails.action_controller | internal | action_pack | Spree::Api::V2::Storefront::ProductsController#index
+      5 rack.request | server | rack | Spree::Api::V2::Storefront::ProductsController#index
+      4 rails.action_controller | internal | action_pack | Spree::Api::V2::Storefront::TaxonsController#index
+      4 rails.action_controller | internal | action_pack | Spree::Api::V2::Storefront::CmsPagesController#index
+      4 rack.request | server | rack | Spree::Api::V2::Storefront::TaxonsController#index
+      4 rack.request | server | rack | Spree::Api::V2::Storefront::CmsPagesController#index
+      4 postgres.query | client | active_record | SELECT spree_taxons . id, spree_taxons . updated_at FROM spree_taxons INNER JOIN spree_taxonomies ON spree_t
+      4 postgres.query | client | active_record | SELECT spree_cms_pages . id, spree_cms_pages . updated_at FROM spree_cms_pages WHERE spree_cms_pages . delet
+== service-proxy
+     13 nginx.request | client | nginx | GET /services/backend/api/v2/storefront/products
+      8 nginx.request | client | nginx | GET /services/ads/nope
+      7 nginx.request | client | nginx | GET /services/discounts/discount
+      7 nginx.request | client | nginx | GET /services/backend/api/v2/storefront/taxons
+      7 nginx.request | client | nginx | GET /services/backend/api/v2/storefront/cms_pages
+      7 nginx.request | client | nginx | GET /api/taxonomies
+      7 nginx.request | client | nginx | GET /api/products
+      7 nginx.request | client | nginx | GET /api/pages
+      6 nginx.request | client | nginx | GET /products
+      5 nginx.request | client | nginx | GET /api/ads
+      4 nginx.request | client | nginx | GET /services/backend/api/v2/storefront/cms_pages/api,ads
+      4 nginx.request | client | nginx | GET /api/pages/api,ads

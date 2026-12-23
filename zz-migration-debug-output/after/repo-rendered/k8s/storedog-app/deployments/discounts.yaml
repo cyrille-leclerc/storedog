@@ -1,0 +1,162 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: discounts
+spec:
+  ports:
+    - port: 2814
+      targetPort: 2814
+      name: http
+  selector:
+    app: store-discounts
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: discounts
+  labels:
+    app: store-discounts
+    team: discounts
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: store-discounts
+  template:
+    metadata:
+      labels:
+        app: store-discounts
+        team: discounts
+        tags.datadoghq.com/service: store-discounts
+        tags.datadoghq.com/version: "1.0.0"
+        tags.datadoghq.com/env: storedog-dry-run
+        admission.datadoghq.com/enabled: "false" # no second SDK, and no injected DD_* variables (S-08)
+      annotations:
+        # Service identity (S-08, S-11): the SDK and the OpenTelemetry Collectors read these annotations
+        resource.opentelemetry.io/service.name: store-discounts
+        resource.opentelemetry.io/service.version: "1.0.0"
+        resource.opentelemetry.io/deployment.environment.name: storedog-dry-run
+        resource.opentelemetry.io/k8s.cluster.name: storedog-k8s
+        resource.opentelemetry.io/datadog.log.source: python
+        ad.datadoghq.com/discounts.logs: '[{"source": "python"}]'
+    spec:
+      volumes:
+        - name: apmsocketpath
+          hostPath:
+            path: /var/run/datadog/
+      initContainers:
+        - name: wait-for-db
+          image: busybox:1.37.0
+          command: ['sh', '-c', 'until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done;']
+      containers:
+        - name: discounts
+          image: registry.example/discounts:1.0.0
+          ports:
+            - containerPort: 2814
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: storedog-secrets
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: POSTGRES_USER
+            - name: POSTGRES_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: storedog-config
+                  key: DB_HOST
+            - name: DD_ENV
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/env']
+            - name: DD_SERVICE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/service']
+            - name: DD_VERSION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/version']
+            - name: DD_RUNTIME_METRICS_ENABLED
+              value: "true"
+            - name: DD_PROFILING_ENABLED
+              value: "true"
+            - name: DD_PROFILING_ALLOCATION_ENABLED
+              value: "true"
+            - name: DD_PROFILING_TIMELINE_ENABLED
+              value: "true"
+            # OpenTelemetry SDK configuration (S-08, O-04, S-04, S-05)
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318
+            - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
+              value: delta
+            - name: OTEL_SEMCONV_STABILITY_OPT_IN
+              value: http,database,rpc,messaging
+            # Resource attributes (S-08), from the annotations of the pod and the downward API
+            - name: OTEL_SERVICE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
+            - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
+            - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
+            - name: OTEL_RESOURCE_ATTRIBUTES_K8S_CLUSTER_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.annotations['resource.opentelemetry.io/k8s.cluster.name']
+            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.uid
+            - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME # the name of this container
+              value: discounts
+            - name: OTEL_RESOURCE_ATTRIBUTES # after the variables that it references
+              value: service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION),deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.cluster.name=$(OTEL_RESOURCE_ATTRIBUTES_K8S_CLUSTER_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME)
+            # Activation of the DDOT SDK (S-01)
+            - name: OTEL_TRACES_EXPORTER
+              value: otlp
+            - name: DD_TRACE_OTEL_ENABLED
+              value: "true"
+            - name: DD_METRICS_OTEL_ENABLED
+              value: "true"
+            - name: DD_TRACE_OTEL_SEMANTICS_ENABLED
+              value: "true"
+            - name: DD_LOGS_INJECTION
+              value: "true"
+            - name: DD_LOGS_OTEL_ENABLED # the DDOT Collector tails the standard output (S-10)
+              value: "false"
+            - name: OTEL_TRACES_SPAN_METRICS_ENABLED # the DDOT Collector computes the APM RED metrics (C-02)
+              value: "false"
+            - name: DD_TRACE_STATS_COMPUTATION_ENABLED # ddtrace would also send its own APM RED metrics to the Datadog Agent, under the Datadog SDK names
+              value: "false"
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "200m"
+          volumeMounts:
+            - name: apmsocketpath
+              mountPath: /var/run/datadog

@@ -1,0 +1,1729 @@
+diff --git a/OPENTELEMETRY.md b/OPENTELEMETRY.md
+new file mode 100644
+index 00000000..efcea538
+--- /dev/null
++++ b/OPENTELEMETRY.md
+@@ -0,0 +1,56 @@
++# OpenTelemetry in Storedog
++
++The `ads`, `discounts` and `frontend` services run DDOT SDKs, Datadog's version of the OpenTelemetry SDKs. Standard `OTEL_*` environment variables configure them, and they send traces and metrics over OTLP to a DDOT Collector, which exports them to Datadog and computes the APM RED metrics (request rate, error rate and duration). DDOT SDKs and the DDOT Collector are in Preview.
++
++A Datadog Agent runs next to the DDOT Collector. It serves the Continuous Profiler and Remote Configuration of the SDKs, and the services that stay on the Datadog SDK.
++
++## Services instrumented
++
++| Service | Language | SDK and attach method | Config location | Signals |
++|---|---|---|---|---|
++| `ads` (`store-ads`) | Java | `dd-java-agent` 1.70.0, `-javaagent` in the `ENTRYPOINT` of the image | `docker-compose*.yml`, `k8s-manifests/storedog-app/deployments/ads.yaml` | Traces, metrics, logs written with the OpenTelemetry Logs API. The other logs: standard output |
++| `discounts` (`store-discounts`) | Python | `ddtrace[opentelemetry]` 4.18.0, `ddtrace-run` | `docker-compose*.yml`, `k8s-manifests/storedog-app/deployments/discounts.yaml` | Traces, metrics. Logs: standard output |
++| `frontend` (`store-frontend-api`) | Node.js | `dd-trace` 6.23.0, `--require dd-trace/init` in `package.json` | `docker-compose*.yml`, `k8s-manifests/storedog-app/deployments/frontend.yaml` | Traces, metrics. Logs: standard output |
++
++## Services not instrumented
++
++| Service | Language | Reason |
++|---|---|---|
++| `backend`, `worker` | Ruby | No DDOT SDK for Ruby: they keep the Datadog SDK, which sends to the Datadog Agent |
++| `service-proxy` | nginx | No DDOT SDK: it keeps the Datadog module for nginx, which sends to the Datadog Agent |
++| `ads-python`, `dbm` | Python | Optional services that the default deployments don't start: they keep the Datadog SDK. To move them, follow the `discounts` service |
++| `store-frontend` | Browser | Browser telemetry uses Datadog RUM |
++
++## What collects the telemetry
++
++| Telemetry | Docker Compose | Kubernetes |
++|---|---|---|
++| Traces and metrics of the instrumented services | `ddot-collector` service, configured in `services/ddot-collector/config.yaml` | DDOT Collector DaemonSet, configured in `k8s-manifests/opentelemetry/values.yaml` |
++| Container logs | Datadog Agent | DDOT Collector DaemonSet |
++| Kubernetes objects and state | Not applicable | DDOT Collector Deployment |
++| Host and container metrics | Datadog Agent | DDOT Collector DaemonSet. The core checks of the Datadog Agent also run |
++| Checks of PostgreSQL, Redis and nginx, Kubernetes events, profiles | Datadog Agent | Datadog Agent |
++
++## Required variables
++
++- Docker Compose: `DD_API_KEY`, `DD_SITE` (default `datadoghq.com`), `DD_ENV` and `DD_HOSTNAME`, the same ones as before. The `x-otel` section holds the shared `OTEL_*` variables.
++- Kubernetes: `K8S_CLUSTER_NAME`, and the `datadog-secret` secret of the `opentelemetry-operator-system` namespace, as [k8s-manifests/README.md](k8s-manifests/README.md) describes.
++
++`DD_SERVICE`, `DD_ENV` and `DD_VERSION` keep the same values as `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES`: change both together. On Kubernetes, the labels and annotations of the pod template set them.
++
++## Settings that keep the APM RED metrics correct
++
++- `DD_TRACE_SAMPLE_RATE=1` and `DD_TRACE_RATE_LIMIT=100000` on `service-proxy`. `service-proxy` starts the traces. Without these settings, the Datadog Agent tells it which share of the traces to keep, the DDOT SDKs don't export the traces that it drops, and the DDOT Collector can't count them. The rate limit matters too: once a sample rate is set, its default value keeps at most 100 traces per second. Keeping every trace increases the ingested volume: to reduce it, sample in the DDOT Collector, after the Datadog connector.
++- `DD_TRACE_STATS_COMPUTATION_ENABLED=false` on `discounts`. Without it, `ddtrace` 4.18.0 also sends its own request metrics to the Datadog Agent, under the previous operation names.
++
++## Switch a service to an upstream OpenTelemetry SDK
++
++Replace the SDK in the image: the OpenTelemetry Java agent instead of `dd-java-agent`, `opentelemetry-distro` and `opentelemetry-instrument` instead of `ddtrace` and `ddtrace-run`, or `@opentelemetry/auto-instrumentations-node/register` instead of `dd-trace/init`. Remove the `DD_*` activation variables and `OTEL_TRACES_SPAN_METRICS_ENABLED`. The other `OTEL_*` variables stay the same. Set `OTEL_LOGS_EXPORTER=none`, because the standard output is already collected.
++
++Never load two SDKs in one process.
++
++## Validate
++
++1. Start Storedog and request `/`, `/services/ads/ads` and `/services/discounts/discount` on `service-proxy`.
++2. Check the startup line of the SDK: `docker compose logs ads | grep 'DATADOG TRACER CONFIGURATION'` shows `"otlp_traces_export_enabled":true`.
++3. In Datadog APM, search for `service:store-ads`, `service:store-discounts` and `service:store-frontend-api`, with your `env`.
+diff --git a/README.md b/README.md
+index dcb807e8..5ede4a52 100644
+--- a/README.md
++++ b/README.md
+@@ -176,6 +176,10 @@ Service-specific versions:
+ > [!NOTE]
+ > Most of the time, these service versions will remain at the same version as one another. The reason for having them defined separately is to allow for the ability to change the version of one service without having to change the version of all of the other services, something that may be common when working in a lab environment.
+ 
++### OpenTelemetry
++
++The `ads`, `discounts` and `frontend` services run DDOT SDKs, and send their traces and metrics to the DDOT Collector over OTLP. Their `OTEL_*` variables are in the `x-otel` section of the Docker Compose files. See [OPENTELEMETRY.md](./OPENTELEMETRY.md).
++
+ ### Puppeteer user session simulation variables
+ 
+ Puppeteer service configuration:
+diff --git a/docker-compose.dev.yml b/docker-compose.dev.yml
+index c463e040..542a3f30 100644
+--- a/docker-compose.dev.yml
++++ b/docker-compose.dev.yml
+@@ -1,5 +1,24 @@
+ # Storedog Development Environment
+ # This docker-compose file sets up a complete development environment for the Storedog application.
++
++# OpenTelemetry settings that the services on a DDOT SDK share. See OPENTELEMETRY.md
++x-otel: &otel
++  # Standard OpenTelemetry variables, the same for a DDOT SDK and for an upstream OpenTelemetry SDK
++  OTEL_EXPORTER_OTLP_ENDPOINT: http://ddot-collector:4318
++  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
++  OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE: delta
++  OTEL_TRACES_EXPORTER: otlp
++  OTEL_METRICS_EXPORTER: otlp
++  OTEL_LOGS_EXPORTER: otlp
++  OTEL_PROPAGATORS: tracecontext,baggage
++  OTEL_SEMCONV_STABILITY_OPT_IN: http,database,rpc,messaging
++  # Activation of the DDOT SDKs
++  DD_TRACE_OTEL_ENABLED: "true"
++  DD_METRICS_OTEL_ENABLED: "true"
++  DD_TRACE_OTEL_SEMANTICS_ENABLED: "true"
++  DD_LOGS_INJECTION: "true"
++  OTEL_TRACES_SPAN_METRICS_ENABLED: "false" # the DDOT Collector computes the APM RED metrics
++
+ services:
+   # Datadog Agent for monitoring and observability
+   dd-agent:
+@@ -7,6 +26,7 @@ services:
+     pid: host
+     environment:
+       - DD_API_KEY=${DD_API_KEY}
++      - DD_SITE=${DD_SITE:-datadoghq.com}
+       - DD_ENV=${DD_ENV:-development}
+       - DD_LOGS_ENABLED=true
+       - DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL=true
+@@ -23,6 +43,24 @@ services:
+       - /sys/fs/cgroup/:/host/sys/fs/cgroup:ro
+       - postgres_logs:/var/log/pg_log:ro
+ 
++  # DDOT Collector: receives OTLP from the services on a DDOT SDK, and exports it to Datadog
++  ddot-collector:
++    image: datadog/ddot-collector:7.87.0
++    command: ["--config=/etc/otelcol/config.yaml"]
++    restart: always
++    environment:
++      - DD_API_KEY=${DD_API_KEY}
++      - DD_SITE=${DD_SITE:-datadoghq.com}
++      - DD_ENV=${DD_ENV:-development}
++      # Same host as the Datadog Agent: the DDOT Collector ignores the hostname setting of the datadog exporter
++      - DD_HOSTNAME=${DD_HOSTNAME-development-host}
++      # The configuration declares cumulative_to_delta itself, and serves no Prometheus endpoint to scrape
++      - DD_OTELCOLLECTOR_CONVERTER_FEATURES=pprof,zpages
++    volumes:
++      - ./services/ddot-collector/config.yaml:/etc/otelcol/config.yaml:ro
++    networks:
++      - storedog-network
++
+   # Frontend service (Next.js)
+   frontend:
+     build:
+@@ -31,6 +69,7 @@ services:
+     depends_on:
+       - worker
+       - dd-agent
++      - ddot-collector
+       - backend
+     volumes:
+       - ./services/frontend:/app
+@@ -38,28 +77,32 @@ services:
+     networks:
+       - storedog-network
+     environment:
+-      - DD_AGENT_HOST=dd-agent
+-      - DD_ENV=${DD_ENV:-development}
+-      - DD_SERVICE=store-frontend-api # used for Next.js API routes
+-      - DD_VERSION=${NEXT_PUBLIC_DD_VERSION_FRONTEND-1.0.0}
+-      - DD_RUNTIME_METRICS_ENABLED=true
+-      - DD_PROFILING_ENABLED=true
+-      - DD_PROFILING_TIMELINE_ENABLED=true
+-      - DD_PROFILING_ALLOCATION_ENABLED=true
+-      - NEXT_PUBLIC_DD_APPLICATION_ID=${NEXT_PUBLIC_DD_APPLICATION_ID:-DD_APPLICATION_ID-not-set}
+-      - NEXT_PUBLIC_DD_CLIENT_TOKEN=${NEXT_PUBLIC_DD_CLIENT_TOKEN:-DD_CLIENT_TOKEN-not-set}
+-      - NEXT_PUBLIC_DD_SITE=${NEXT_PUBLIC_DD_SITE:-datadoghq.com}
+-      - NEXT_PUBLIC_DD_SERVICE_FRONTEND=store-frontend # used for client-side Next.js RUM configuration
+-      - NEXT_PUBLIC_DD_ENV=${DD_ENV:-development}
+-      - NEXT_PUBLIC_DD_VERSION_FRONTEND=${NEXT_PUBLIC_DD_VERSION_FRONTEND:-1.0.0}
+-      - NEXT_PUBLIC_ADS_ROUTE=${NEXT_PUBLIC_ADS_ROUTE:-/services/ads}
+-      - NEXT_PUBLIC_DISCOUNTS_ROUTE=${NEXT_PUBLIC_DISCOUNTS_ROUTE:-/services/discounts}
+-      - NEXT_PUBLIC_DBM_ROUTE=${NEXT_PUBLIC_DBM_ROUTE:-/services/dbm}
+-      - NEXT_PUBLIC_FRONTEND_API_ROUTE=${NEXT_PUBLIC_FRONTEND_API_ROUTE:-http://localhost:3000}
+-      - NEXT_PUBLIC_SPREE_API_HOST=${NEXT_PUBLIC_SPREE_API_HOST:-http://service-proxy/services/backend}
+-      - NEXT_PUBLIC_SPREE_CLIENT_HOST=${NEXT_PUBLIC_SPREE_CLIENT_HOST:-/services/backend}
+-      - NEXT_PUBLIC_SPREE_IMAGE_HOST=${NEXT_PUBLIC_SPREE_IMAGE_HOST:-/services/backend}
+-      - NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN=${NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN:-service-proxy}
++      <<: *otel
++      DD_AGENT_HOST: dd-agent
++      DD_ENV: ${DD_ENV:-development}
++      DD_SERVICE: store-frontend-api # used for Next.js API routes
++      DD_VERSION: ${NEXT_PUBLIC_DD_VERSION_FRONTEND-1.0.0}
++      DD_RUNTIME_METRICS_ENABLED: "true"
++      DD_PROFILING_ENABLED: "true"
++      DD_PROFILING_TIMELINE_ENABLED: "true"
++      DD_PROFILING_ALLOCATION_ENABLED: "true"
++      NEXT_PUBLIC_DD_APPLICATION_ID: ${NEXT_PUBLIC_DD_APPLICATION_ID:-DD_APPLICATION_ID-not-set}
++      NEXT_PUBLIC_DD_CLIENT_TOKEN: ${NEXT_PUBLIC_DD_CLIENT_TOKEN:-DD_CLIENT_TOKEN-not-set}
++      NEXT_PUBLIC_DD_SITE: ${NEXT_PUBLIC_DD_SITE:-datadoghq.com}
++      NEXT_PUBLIC_DD_SERVICE_FRONTEND: store-frontend # used for client-side Next.js RUM configuration
++      NEXT_PUBLIC_DD_ENV: ${DD_ENV:-development}
++      NEXT_PUBLIC_DD_VERSION_FRONTEND: ${NEXT_PUBLIC_DD_VERSION_FRONTEND:-1.0.0}
++      NEXT_PUBLIC_ADS_ROUTE: ${NEXT_PUBLIC_ADS_ROUTE:-/services/ads}
++      NEXT_PUBLIC_DISCOUNTS_ROUTE: ${NEXT_PUBLIC_DISCOUNTS_ROUTE:-/services/discounts}
++      NEXT_PUBLIC_DBM_ROUTE: ${NEXT_PUBLIC_DBM_ROUTE:-/services/dbm}
++      NEXT_PUBLIC_FRONTEND_API_ROUTE: ${NEXT_PUBLIC_FRONTEND_API_ROUTE:-http://localhost:3000}
++      NEXT_PUBLIC_SPREE_API_HOST: ${NEXT_PUBLIC_SPREE_API_HOST:-http://service-proxy/services/backend}
++      NEXT_PUBLIC_SPREE_CLIENT_HOST: ${NEXT_PUBLIC_SPREE_CLIENT_HOST:-/services/backend}
++      NEXT_PUBLIC_SPREE_IMAGE_HOST: ${NEXT_PUBLIC_SPREE_IMAGE_HOST:-/services/backend}
++      NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN: ${NEXT_PUBLIC_SPREE_ALLOWED_IMAGE_DOMAIN:-service-proxy}
++      OTEL_SERVICE_NAME: store-frontend-api # same as DD_SERVICE
++      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=${DD_ENV:-development},service.version=${NEXT_PUBLIC_DD_VERSION_FRONTEND-1.0.0}
++      DD_LOGS_OTEL_ENABLED: "false" # the Datadog Agent collects the standard output: true would turn off the trace IDs in the logs
+     labels:
+       com.datadoghq.ad.logs: '[{"source": "nodejs", "auto_multi_line_detection": true }]'
+ 
+@@ -150,18 +193,25 @@ services:
+         condition: service_healthy
+       dd-agent:
+         condition: service_started
++      ddot-collector:
++        condition: service_started
+     environment:
+-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
+-      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+-      - POSTGRES_HOST=postgres
+-      - DD_AGENT_HOST=dd-agent
+-      - DD_ENV=${DD_ENV:-development}
+-      - DD_SERVICE=store-discounts
+-      - DD_VERSION=${DD_VERSION_DISCOUNTS:-1.0.0}
+-      - DD_RUNTIME_METRICS_ENABLED=true
+-      - DD_PROFILING_ENABLED=true
+-      - DD_PROFILING_TIMELINE_ENABLED=true
+-      - DD_PROFILING_ALLOCATION_ENABLED=true
++      <<: *otel
++      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
++      POSTGRES_USER: ${POSTGRES_USER:-postgres}
++      POSTGRES_HOST: postgres
++      DD_AGENT_HOST: dd-agent
++      DD_ENV: ${DD_ENV:-development}
++      DD_SERVICE: store-discounts
++      DD_VERSION: ${DD_VERSION_DISCOUNTS:-1.0.0}
++      DD_RUNTIME_METRICS_ENABLED: "true"
++      DD_PROFILING_ENABLED: "true"
++      DD_PROFILING_TIMELINE_ENABLED: "true"
++      DD_PROFILING_ALLOCATION_ENABLED: "true"
++      OTEL_SERVICE_NAME: store-discounts # same as DD_SERVICE
++      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=${DD_ENV:-development},service.version=${DD_VERSION_DISCOUNTS:-1.0.0}
++      DD_LOGS_OTEL_ENABLED: "false" # the Datadog Agent collects the standard output: true would send each line twice
++      DD_TRACE_STATS_COMPUTATION_ENABLED: "false" # ddtrace would also send its own APM RED metrics to the Datadog Agent, under the Datadog SDK names
+     volumes:
+       - ./services/discounts:/app
+     networks:
+@@ -178,17 +228,23 @@ services:
+         condition: service_healthy
+       dd-agent:
+         condition: service_started
++      ddot-collector:
++        condition: service_started
+     environment:
+-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
+-      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+-      - POSTGRES_HOST=postgres
+-      - DD_AGENT_HOST=dd-agent
+-      - DD_ENV=${DD_ENV:-development}
+-      - DD_SERVICE=store-ads
+-      - DD_VERSION=${DD_VERSION_ADS:-1.0.0}
+-      - DD_PROFILING_ENABLED=true
+-      - DD_PROFILING_TIMELINE_ENABLED=true
+-      - DD_PROFILING_ALLOCATION_ENABLED=true
++      <<: *otel
++      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
++      POSTGRES_USER: ${POSTGRES_USER:-postgres}
++      POSTGRES_HOST: postgres
++      DD_AGENT_HOST: dd-agent
++      DD_ENV: ${DD_ENV:-development}
++      DD_SERVICE: store-ads
++      DD_VERSION: ${DD_VERSION_ADS:-1.0.0}
++      DD_PROFILING_ENABLED: "true"
++      DD_PROFILING_TIMELINE_ENABLED: "true"
++      DD_PROFILING_ALLOCATION_ENABLED: "true"
++      OTEL_SERVICE_NAME: store-ads # same as DD_SERVICE
++      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=${DD_ENV:-development},service.version=${DD_VERSION_ADS:-1.0.0}
++      DD_LOGS_OTEL_ENABLED: "true" # only the logs written with the OpenTelemetry Logs API
+     networks:
+       - storedog-network
+     labels:
+@@ -212,6 +268,10 @@ services:
+       - ENABLE_SSL=${ENABLE_SSL:-true}
+       - DD_AGENT_HOST=dd-agent
+       - DD_ENV=${DD_ENV:-development}
++      # Keep every trace: the services on a DDOT SDK follow the sampling decision of this one, and the DDOT Collector
++      # only counts the requests of the traces that it receives
++      - DD_TRACE_SAMPLE_RATE=1
++      - DD_TRACE_RATE_LIMIT=100000 # traces per second. The default, 100, also drops traces
+       - DD_SERVICE=service-proxy
+       - DD_VERSION=${DD_VERSION_NGINX:-1.28.0}
+     labels:
+diff --git a/docker-compose.yml b/docker-compose.yml
+index f498978f..0181923d 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -1,9 +1,28 @@
++# OpenTelemetry settings that the services on a DDOT SDK share. See OPENTELEMETRY.md
++x-otel: &otel
++  # Standard OpenTelemetry variables, the same for a DDOT SDK and for an upstream OpenTelemetry SDK
++  OTEL_EXPORTER_OTLP_ENDPOINT: http://ddot-collector:4318
++  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
++  OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE: delta
++  OTEL_TRACES_EXPORTER: otlp
++  OTEL_METRICS_EXPORTER: otlp
++  OTEL_LOGS_EXPORTER: otlp
++  OTEL_PROPAGATORS: tracecontext,baggage
++  OTEL_SEMCONV_STABILITY_OPT_IN: http,database,rpc,messaging
++  # Activation of the DDOT SDKs
++  DD_TRACE_OTEL_ENABLED: "true"
++  DD_METRICS_OTEL_ENABLED: "true"
++  DD_TRACE_OTEL_SEMANTICS_ENABLED: "true"
++  DD_LOGS_INJECTION: "true"
++  OTEL_TRACES_SPAN_METRICS_ENABLED: "false" # the DDOT Collector computes the APM RED metrics
++
+ services:
+   dd-agent:
+     image: registry.datadoghq.com/agent:${DD_AGENT_VERSION:-latest}
+     pid: host
+     environment:
+       - DD_API_KEY=${DD_API_KEY}
++      - DD_SITE=${DD_SITE:-datadoghq.com}
+       - DD_ENV=${DD_ENV:-production}
+       - DD_LOGS_ENABLED=true
+       - DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL=true
+@@ -19,30 +38,51 @@ services:
+       - /proc/:/host/proc/:ro
+       - /sys/fs/cgroup/:/host/sys/fs/cgroup:ro
+       - postgres_logs:/var/log/pg_log:ro
++  ddot-collector:
++    image: datadog/ddot-collector:7.87.0
++    command: ["--config=/etc/otelcol/config.yaml"]
++    restart: always
++    environment:
++      - DD_API_KEY=${DD_API_KEY}
++      - DD_SITE=${DD_SITE:-datadoghq.com}
++      - DD_ENV=${DD_ENV:-production}
++      # Same host as the Datadog Agent: the DDOT Collector ignores the hostname setting of the datadog exporter
++      - DD_HOSTNAME=${DD_HOSTNAME:-production-host}
++      # The configuration declares cumulative_to_delta itself, and serves no Prometheus endpoint to scrape
++      - DD_OTELCOLLECTOR_CONVERTER_FEATURES=pprof,zpages
++    volumes:
++      - ./services/ddot-collector/config.yaml:/etc/otelcol/config.yaml:ro
++    networks:
++      - storedog-network
+   frontend:
+     image: ghcr.io/datadog/storedog/frontend:${STOREDOG_IMAGE_VERSION:-latest}
+     command: bash -c "wait-for-it backend:4000 -- ${FRONTEND_COMMAND:-npm run prod}"
+     depends_on:
+       - worker
+       - dd-agent
++      - ddot-collector
+       - backend
+     networks:
+       - storedog-network
+     environment:
+-      - DD_AGENT_HOST=dd-agent
+-      - DD_ENV=${DD_ENV:-production}
+-      - DD_SERVICE=store-frontend-api # used for Next.js API routes
+-      - DD_VERSION=${NEXT_PUBLIC_DD_VERSION_FRONTEND:-1.0.0}
+-      - DD_RUNTIME_METRICS_ENABLED=true
+-      - DD_PROFILING_ENABLED=true
+-      - DD_PROFILING_TIMELINE_ENABLED=true
+-      - DD_PROFILING_ALLOCATION_ENABLED=true
+-      - NEXT_PUBLIC_DD_APPLICATION_ID=${NEXT_PUBLIC_DD_APPLICATION_ID:-DD_APPLICATION_ID-not-set}
+-      - NEXT_PUBLIC_DD_CLIENT_TOKEN=${NEXT_PUBLIC_DD_CLIENT_TOKEN:-DD_CLIENT_TOKEN-not-set}
+-      - NEXT_PUBLIC_DD_SITE=${NEXT_PUBLIC_DD_SITE:-datadoghq.com}
+-      - NEXT_PUBLIC_DD_SERVICE_FRONTEND=store-frontend # used for client-side Next.js RUM configuration
+-      - NEXT_PUBLIC_DD_ENV=${DD_ENV:-production}
+-      - NEXT_PUBLIC_DD_VERSION_FRONTEND=${NEXT_PUBLIC_DD_VERSION_FRONTEND:-1.0.0}
++      <<: *otel
++      DD_AGENT_HOST: dd-agent
++      DD_ENV: ${DD_ENV:-production}
++      DD_SERVICE: store-frontend-api # used for Next.js API routes
++      DD_VERSION: ${NEXT_PUBLIC_DD_VERSION_FRONTEND:-1.0.0}
++      DD_RUNTIME_METRICS_ENABLED: "true"
++      DD_PROFILING_ENABLED: "true"
++      DD_PROFILING_TIMELINE_ENABLED: "true"
++      DD_PROFILING_ALLOCATION_ENABLED: "true"
++      NEXT_PUBLIC_DD_APPLICATION_ID: ${NEXT_PUBLIC_DD_APPLICATION_ID:-DD_APPLICATION_ID-not-set}
++      NEXT_PUBLIC_DD_CLIENT_TOKEN: ${NEXT_PUBLIC_DD_CLIENT_TOKEN:-DD_CLIENT_TOKEN-not-set}
++      NEXT_PUBLIC_DD_SITE: ${NEXT_PUBLIC_DD_SITE:-datadoghq.com}
++      NEXT_PUBLIC_DD_SERVICE_FRONTEND: store-frontend # used for client-side Next.js RUM configuration
++      NEXT_PUBLIC_DD_ENV: ${DD_ENV:-production}
++      NEXT_PUBLIC_DD_VERSION_FRONTEND: ${NEXT_PUBLIC_DD_VERSION_FRONTEND:-1.0.0}
++      OTEL_SERVICE_NAME: store-frontend-api # same as DD_SERVICE
++      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=${DD_ENV:-production},service.version=${NEXT_PUBLIC_DD_VERSION_FRONTEND:-1.0.0}
++      DD_LOGS_OTEL_ENABLED: "false" # the Datadog Agent collects the standard output: true would turn off the trace IDs in the logs
+     labels:
+       com.datadoghq.ad.logs: '[{"source": "nodejs", "auto_multi_line_detection": true }]'
+   backend:
+@@ -102,15 +142,22 @@ services:
+         condition: service_healthy
+       dd-agent:
+         condition: service_started
++      ddot-collector:
++        condition: service_started
+     environment:
+-      - DD_AGENT_HOST=dd-agent
+-      - DD_ENV=${DD_ENV:-production}
+-      - DD_SERVICE=store-discounts
+-      - DD_VERSION=${DD_VERSION_DISCOUNTS:-1.0.0}
+-      - DD_RUNTIME_METRICS_ENABLED=true
+-      - DD_PROFILING_ENABLED=true
+-      - DD_PROFILING_TIMELINE_ENABLED=true
+-      - DD_PROFILING_ALLOCATION_ENABLED=true
++      <<: *otel
++      DD_AGENT_HOST: dd-agent
++      DD_ENV: ${DD_ENV:-production}
++      DD_SERVICE: store-discounts
++      DD_VERSION: ${DD_VERSION_DISCOUNTS:-1.0.0}
++      DD_RUNTIME_METRICS_ENABLED: "true"
++      DD_PROFILING_ENABLED: "true"
++      DD_PROFILING_TIMELINE_ENABLED: "true"
++      DD_PROFILING_ALLOCATION_ENABLED: "true"
++      OTEL_SERVICE_NAME: store-discounts # same as DD_SERVICE
++      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=${DD_ENV:-production},service.version=${DD_VERSION_DISCOUNTS:-1.0.0}
++      DD_LOGS_OTEL_ENABLED: "false" # the Datadog Agent collects the standard output: true would send each line twice
++      DD_TRACE_STATS_COMPUTATION_ENABLED: "false" # ddtrace would also send its own APM RED metrics to the Datadog Agent, under the Datadog SDK names
+     networks:
+       - storedog-network
+     labels:
+@@ -122,17 +169,23 @@ services:
+         condition: service_healthy
+       dd-agent:
+         condition: service_started
++      ddot-collector:
++        condition: service_started
+     environment:
+-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
+-      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+-      - POSTGRES_HOST=postgres
+-      - DD_AGENT_HOST=dd-agent
+-      - DD_ENV=${DD_ENV:-production}
+-      - DD_SERVICE=store-ads
+-      - DD_VERSION=${DD_VERSION_ADS:-1.0.0}
+-      - DD_PROFILING_ENABLED=true
+-      - DD_PROFILING_TIMELINE_ENABLED=true
+-      - DD_PROFILING_ALLOCATION_ENABLED=true
++      <<: *otel
++      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
++      POSTGRES_USER: ${POSTGRES_USER:-postgres}
++      POSTGRES_HOST: postgres
++      DD_AGENT_HOST: dd-agent
++      DD_ENV: ${DD_ENV:-production}
++      DD_SERVICE: store-ads
++      DD_VERSION: ${DD_VERSION_ADS:-1.0.0}
++      DD_PROFILING_ENABLED: "true"
++      DD_PROFILING_TIMELINE_ENABLED: "true"
++      DD_PROFILING_ALLOCATION_ENABLED: "true"
++      OTEL_SERVICE_NAME: store-ads # same as DD_SERVICE
++      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=${DD_ENV:-production},service.version=${DD_VERSION_ADS:-1.0.0}
++      DD_LOGS_OTEL_ENABLED: "true" # only the logs written with the OpenTelemetry Logs API
+     networks:
+       - storedog-network
+     labels:
+@@ -155,6 +208,10 @@ services:
+       - ENABLE_SSL=${ENABLE_SSL:-true}
+       - DD_AGENT_HOST=dd-agent
+       - DD_ENV=${DD_ENV:-production}
++      # Keep every trace: the services on a DDOT SDK follow the sampling decision of this one, and the DDOT Collector
++      # only counts the requests of the traces that it receives
++      - DD_TRACE_SAMPLE_RATE=1
++      - DD_TRACE_RATE_LIMIT=100000 # traces per second. The default, 100, also drops traces
+       - DD_SERVICE=service-proxy
+       - DD_VERSION=${DD_VERSION_NGINX:-1.28.0}
+     labels:
+diff --git a/k8s-manifests/README.md b/k8s-manifests/README.md
+index 6a949ea3..85dbd7ee 100644
+--- a/k8s-manifests/README.md
++++ b/k8s-manifests/README.md
+@@ -12,6 +12,7 @@ k8s-manifests/
+ │   ├── provisioner/
+ │   └── storage/
+ ├── datadog/
++├── opentelemetry/
+ └── storedog-app/
+     ├── configmaps/
+     ├── secrets/
+@@ -21,6 +22,7 @@ k8s-manifests/
+ 
+ - **`cluster-setup/`**: Manifests for cluster-wide components (storage and provisioner).
+ - **`datadog/`**: Datadog agent manifest for observability.
++- **`opentelemetry/`**: Helm values of the DDOT Collector, which receives the OTLP telemetry of the `ads`, `discounts` and `frontend` services, and collects the pod logs, the Kubernetes objects and the infrastructure metrics. See [OPENTELEMETRY.md](../OPENTELEMETRY.md).
+ - **`storedog-app/`**: All manifests for the Storedog application, organized by resource type (configmaps, secrets, deployments, statefulsets).
+ 
+ ## Cluster Prerequisites
+@@ -104,6 +106,8 @@ The deployment process uses several environment variables to template image loca
+ | `REGISTRY_URL`                | Container registry base URL                 | `localhost:5000`               |
+ | `SD_TAG`                      | Storedog image tag/version                  | `latest`                       |
+ | `DD_ENV`                      | Datadog environment                         | `storedog-k8s`                 |
++| `K8S_CLUSTER_NAME`            | Kubernetes cluster name, for the Datadog Agent and the OpenTelemetry Collectors | `storedog-k8s` |
++| `DD_SITE`                     | Datadog site of the OpenTelemetry Collectors (for secret creation) | `datadoghq.com` |
+ | `DD_VERSION_ADS`              | Version tag for ads service                 | `1.0.0`                        |
+ | `DD_VERSION_ADS_PYTHON`       | Version tag for ads Python service (optional) | `1.0.0`                        |
+ | `DD_VERSION_BACKEND`          | Version tag for backend & worker services   | `1.0.0`                        |
+@@ -140,6 +144,7 @@ export SD_TAG=1.5.0
+ 
+ ```bash
+ export DD_ENV=storedog-k8s
++export K8S_CLUSTER_NAME=storedog-k8s
+ export DD_VERSION_ADS=1.0.0
+ export DD_VERSION_ADS_PYTHON=1.0.0
+ export DD_VERSION_BACKEND=1.0.0
+@@ -179,7 +184,8 @@ To test TLS on a local cluster instead, keep `ENABLE_SSL=true` and mount a certi
+ ```bash
+ helm repo add datadog https://helm.datadoghq.com
+ helm repo update
+-helm install datadog-operator datadog/datadog-operator
++helm install datadog-operator datadog/datadog-operator \
++  --set-string 'podAnnotations.resource\.opentelemetry\.io/datadog\.log\.source=agent'
+ ```
+ 
+ 2. Create a Kubernetes secret with your Datadog API and app keys:
+@@ -196,6 +202,39 @@ kubectl create secret generic datadog-secret \
+ envsubst < k8s-manifests/datadog/datadog-agent.yaml | kubectl apply -f -
+ ```
+ 
++### Deploy the OpenTelemetry Collectors
++
++Deploy them before Storedog: the `ads`, `discounts` and `frontend` services send their telemetry to them.
++
++1. Install cert-manager, for the admission webhook of the OpenTelemetry Operator. Skip this step if the cluster already runs it (`kubectl get crd certificates.cert-manager.io`).
++
++```bash
++helm install cert-manager cert-manager --repo https://charts.jetstack.io --version v1.21.3 \
++  --namespace cert-manager --create-namespace --set crds.enabled=true --wait --timeout 5m
++```
++
++2. Create the secret of the OpenTelemetry Collectors, with your Datadog API key and site. Set the same site in `spec.global.site` of `datadog/datadog-agent.yaml`.
++
++```bash
++kubectl create namespace opentelemetry-operator-system
++kubectl create secret generic datadog-secret -n opentelemetry-operator-system \
++  --from-file=api-key=<(printf %s "$DD_API_KEY") \
++  --from-literal=dd-site=${DD_SITE:-datadoghq.com}
++```
++
++3. Install the OpenTelemetry Operator and the DDOT Collectors.
++
++> [!IMPORTANT]
++> Keep the list of variables of `envsubst`. Without it, `envsubst` also empties the `${env:...}` references of the OpenTelemetry Collector configuration, such as the API key.
++
++```bash
++envsubst '${DD_ENV} ${K8S_CLUSTER_NAME}' < k8s-manifests/opentelemetry/values.yaml > /tmp/otel-values.yaml
++helm upgrade --install opentelemetry-kube-stack opentelemetry-kube-stack \
++  --repo https://open-telemetry.github.io/opentelemetry-helm-charts --version 0.29.0 \
++  --namespace opentelemetry-operator-system --wait --timeout 5m -f /tmp/otel-values.yaml
++kubectl rollout status daemonset/opentelemetry-kube-stack-daemon-collector -n opentelemetry-operator-system
++```
++
+ ### Deploy Cluster Setup and Storedog
+ 
+ The storedog-app definition files contain variables which need to be set before applying them to the cluster. The command below uses `envsubst` to substitute the environment variable in the definition file.
+diff --git a/k8s-manifests/datadog/datadog-agent.yaml b/k8s-manifests/datadog/datadog-agent.yaml
+index 667f89e1..492caff2 100644
+--- a/k8s-manifests/datadog/datadog-agent.yaml
++++ b/k8s-manifests/datadog/datadog-agent.yaml
+@@ -4,7 +4,7 @@ metadata:
+   name: datadog
+ spec:
+   global:
+-    clusterName: storedog-k8s
++    clusterName: ${K8S_CLUSTER_NAME} # same as k8s.cluster.name of the OpenTelemetry Collectors (A-06)
+     site: datadoghq.com
+     kubelet:
+       tlsVerify: false
+@@ -18,9 +18,15 @@ spec:
+     tags:
+       - "env:${DD_ENV}"
+   features:
+-    logCollection: # Logs
+-      enabled: true
+-      containerCollectAll: true
++    # Collected by the DDOT Collector (k8s-manifests/opentelemetry/values.yaml), turned off here to avoid duplicates (A-01)
++    logCollection: # Logs: file_log receiver of the daemon OpenTelemetry Collector
++      enabled: false
++    kubeStateMetricsCore: # prometheus/ksm receiver of the cluster OpenTelemetry Collector
++      enabled: false
++    orchestratorExplorer: # k8s_objects receiver of the cluster OpenTelemetry Collector
++      enabled: false
++    eventCollection: # Kept: Datadog Event Management doesn't handle the events of the OpenTelemetry Collectors (OTEL-3509)
++      collectKubernetesEvents: true
+     clusterChecks: # Required for integrations
+       enabled: true
+     # Datadog security features
+@@ -39,6 +45,8 @@ spec:
+     # Used to monitor pods running on the control plane nodes.
+     # This is required for etcd integration.
+     nodeAgent:
++      annotations: # selects the Datadog Agent logs pipeline, which sets the status of each line (A-05)
++        resource.opentelemetry.io/datadog.log.source: agent
+       tolerations:
+         - key: node-role.kubernetes.io/control-plane
+           operator: Exists
+@@ -46,8 +54,15 @@ spec:
+       env:
+         - name: DD_CLOUD_PROVIDER_METADATA
+           value: "[]"
++        - name: DD_LOG_FORMAT_JSON # Datadog turns the JSON fields into log attributes (A-05)
++          value: "true"
+       containers:
+         agent:
++          env:
++            - name: DD_ORCHESTRATOR_EXPLORER_KUBELET_CONFIG_CHECK_ENABLED # with orchestratorExplorer (A-01)
++              value: "false"
++            - name: DD_IGNORE_AUTOCONF # the legacy check would scrape the kube-state-metrics of the OpenTelemetry Kube Stack (A-01)
++              value: kubernetes_state
+           volumeMounts:
+             - name: etcd-certs # Used for etcd integration
+               readOnly: true
+@@ -86,3 +101,9 @@ spec:
+           #       path: /var/log/kubernetes/apiserver/audit.log
+           #       service: kube-apiserver-audit
+           #       source: kubernetes.audit
++    clusterAgent:
++      annotations: # selects the Datadog Agent logs pipeline, which sets the status of each line (A-05)
++        resource.opentelemetry.io/datadog.log.source: agent
++      env:
++        - name: DD_LOG_FORMAT_JSON # (A-05)
++          value: "true"
+diff --git a/k8s-manifests/opentelemetry/values.yaml b/k8s-manifests/opentelemetry/values.yaml
+new file mode 100644
+index 00000000..341e24b0
+--- /dev/null
++++ b/k8s-manifests/opentelemetry/values.yaml
+@@ -0,0 +1,577 @@
++# Values of the opentelemetry-kube-stack Helm chart 0.29.0: the DDOT Collector as a DaemonSet (OTLP, pod logs, host and
++# container metrics) and as a Deployment (Kubernetes objects and state). Copied from the reference values, without the
++# sections that Storedog doesn't use (Instrumentation, host profiler):
++# https://github.com/DataDog/opentelemetry-examples/blob/e128a162aad660db8b8349c821ba69c0bd42a78d/guides/kubernetes/configuration/opentelemetry-kube-stack/ddot/values.yaml
++# Render it with envsubst '${DD_ENV} ${K8S_CLUSTER_NAME}': a bare envsubst also empties the ${env:...} references.
++# DIFF: marks the lines that differ from the reference.
++clusterName: ""
++
++resourceAttributes:
++  # Set the environment of this cluster. With resourceAttributesAction: insert, this value is a default: the
++  # OpenTelemetry Collectors keep the deployment.environment.name that workloads set
++  # themselves (ADAPT-EXISTING-CONFIG.md, C-11 and S-11).
++  deployment.environment.name: ${DD_ENV} # DIFF: from DD_ENV
++  k8s.cluster.name: ${K8S_CLUSTER_NAME} # DIFF: same as spec.global.clusterName of the Datadog Agent (C-10)
++# Apply resourceAttributes with action: insert. The chart's default, upsert, overwrites the values that the telemetry
++# already has.
++resourceAttributesAction: insert
++
++opentelemetry-operator:
++  manager:
++    collectorImage:
++      #  repository: otel/opentelemetry-collector-contrib
++      #  tag: "0.166.0"
++      repository: datadog/ddot-collector
++      tag: 7.87.0 # DIFF: 7.86.0 loses infrastructure tags
++
++kubeStateMetrics:
++  enabled: true
++kube-state-metrics:
++  fullnameOverride: kube-state-metrics
++
++# Shared defaults merged into every collector. env detector stays off (it
++# would stamp the collector pod's identity on incoming telemetry); for clouds
++# not supported by the resource detection processor, set k8s.cluster.name via
++# a resource/cluster processor (see README).
++defaultCRConfig:
++  # The DDOT Collector writes the text format of the Datadog Agent: this source selects the Datadog Agent logs pipeline,
++  # which sets the status of each line (C-17)
++  podAnnotations:
++    resource.opentelemetry.io/datadog.log.source: agent
++  env:
++    - name: DD_API_KEY
++      valueFrom:
++        secretKeyRef:
++          name: datadog-secret
++          key: api-key
++    - name: DD_SITE  # e.g. datadoghq.com, us3.datadoghq.com, datadoghq.eu. Defaults to datadoghq.com.
++      valueFrom:
++        secretKeyRef:
++          name: datadog-secret
++          key: dd-site
++          optional: true
++
++  # Starting-point resource allocation. Scale up for large clusters.
++  resources:
++    limits:
++      cpu: 500m
++      memory: 1Gi
++    requests:
++      cpu: 200m
++      memory: 500Mi
++  presets:
++    kubernetesAttributes:
++      enabled: true
++    resourceDetection:
++      k8s_api:
++        enabled: true
++  config:
++    receivers:
++      otlp:
++        protocols:
++          grpc:
++            endpoint: 0.0.0.0:4317
++          http:
++            endpoint: 0.0.0.0:4318
++    processors:
++      cumulative_to_delta: {}
++      resource_detection/env:
++        detectors: [system]
++        override: false
++        system:
++          resource_attributes:
++            host.name:
++              enabled: false
++    exporters:
++      datadog/exporter:
++        api:
++          key: ${env:DD_API_KEY}
++          site: ${env:DD_SITE:-datadoghq.com}
++    extensions:
++      health_check:
++        endpoint: "[${env:OTEL_K8S_POD_IP}]:13133"
++      datadog:
++        api:
++          key: ${env:DD_API_KEY}
++          site: ${env:DD_SITE:-datadoghq.com}
++        deployment_type: gateway
++    service:
++      extensions: [health_check, datadog]
++      # Loop collector metrics through the OTLP receiver for unified tagging.
++      # Logs are picked up by the daemon's filelog receiver — no loopback (avoids dup).
++      telemetry:
++        metrics:
++          readers:
++            - periodic:
++                exporter:
++                  otlp:
++                    protocol: http/protobuf
++                    endpoint: http://localhost:4318
++
++collectors:
++
++  cluster:
++    enabled: true
++    suffix: cluster
++    mode: deployment
++    replicas: 1
++
++    # Lists are not merged with defaultCRConfig: repeat DD_API_KEY and DD_SITE.
++    env:
++      - name: DD_API_KEY
++        valueFrom:
++          secretKeyRef:
++            name: datadog-secret
++            key: api-key
++      - name: DD_SITE # e.g. datadoghq.com, us3.datadoghq.com, datadoghq.eu. Defaults to datadoghq.com.
++        valueFrom:
++          secretKeyRef:
++            name: datadog-secret
++            key: dd-site
++            optional: true
++      # No infraattributes: the local tagger only knows the pods
++      # of this pod's node, so cluster-wide data would be tagged
++      # inconsistently.
++      - name: DD_OTELCOLLECTOR_CONVERTER_FEATURES
++        value: "pprof,zpages"
++
++    presets:
++      kubernetesObjects:
++        enabled: true
++        watch: true
++      clusterMetrics:
++        enabled: true
++
++    config:
++      receivers:
++        # Override the kubernetesObjects preset's default 1h interval.
++        k8s_objects:
++          interval: 3m
++
++        prometheus/ksm:
++          config:
++            scrape_configs:
++              - job_name: "kube-state-metrics"
++                metrics_path: /metrics
++                scheme: http
++                static_configs:
++                  - targets:
++                      - kube-state-metrics:8080
++                metric_relabel_configs:
++                  - source_labels: [__name__]
++                    regex: "kube_cronjob_.*|kube_daemonset_.*|kube_deployment_.*|kube_job_.*|kube_namespace_created|kube_node_.*|kube_pod_.*|kube_replicaset_.*|kube_statefulset_.*|kube_service_spec_type"
++                    action: keep
++
++        prometheus/otel_operator:
++          config:
++            scrape_configs:
++              - job_name: "opentelemetry-operator"
++                metrics_path: /metrics
++                scheme: https
++                tls_config:
++                  insecure_skip_verify: true
++                bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
++                static_configs:
++                  - targets:
++                      - opentelemetry-kube-stack-opentelemetry-operator:8443
++
++      processors:
++        # Rename the prometheus `uid` label to k8s.pod.uid (OTel standard),
++        # required for the groupbyattrs step below.
++        transform/rename_uid:
++          metric_statements:
++            - context: datapoint
++              statements:
++                - set(attributes["k8s.pod.uid"], attributes["uid"])
++                - delete_key(attributes, "uid")
++            # Prometheus receiver sets these on the resource incorrectly;
++            # k8s_attributes cannot overwrite them (override: false), so drop first.
++            - context: resource
++              statements:
++                - delete_key(attributes, "service.name")
++                - delete_key(attributes, "service.instance.id")
++
++        groupbyattrs:
++          keys: [k8s.pod.uid]
++
++        # Rewrite KSM datapoint attributes to Datadog tag names.
++        transform/ksm_to_dd:
++          metric_statements:
++            - context: datapoint
++              statements:
++                - set(attributes["kube_namespace"], attributes["namespace"])
++                - delete_key(attributes, "namespace")
++                - set(attributes["kube_deployment"], attributes["deployment"])
++                - delete_key(attributes, "deployment")
++                - set(attributes["pod_phase"], attributes["phase"])
++                - delete_key(attributes, "phase")
++                - set(attributes["kube_stateful_set"], attributes["statefulset"])
++                - delete_key(attributes, "statefulset")
++                - set(attributes["kube_daemon_set"], attributes["daemonset"])
++                - delete_key(attributes, "daemonset")
++                - set(attributes["kube_replica_set"], attributes["replicaset"])
++                - delete_key(attributes, "replicaset")
++                - set(attributes["kube_job"], attributes["job_name"])
++                - delete_key(attributes, "job_name")
++                - set(attributes["kube_service"], attributes["service"])
++                - delete_key(attributes, "service")
++                - set(attributes["kube_cronjob"], attributes["cronjob"])
++                - delete_key(attributes, "cronjob")
++            # Report the running restart total as a gauge, matching the Agent's
++            # kubernetes_state.container.restarts. Must run before cumulative_to_delta.
++            - context: metric
++              statements:
++                - convert_sum_to_gauge() where metric.name == "kube_pod_container_status_restarts_total"
++
++        # Pin pod_association to k8s.pod.uid so KSM metrics are associated
++        # with their target pod (uid set by transform/rename_uid), not the
++        # KSM pod itself via ip/name fallbacks from the preset default.
++        k8s_attributes:
++          pod_association:
++            - sources:
++                - from: resource_attribute
++                  name: k8s.pod.uid
++
++        transform/sum_to_gauge:
++          metric_statements:
++            - convert_sum_to_gauge() where metric.name == "k8s.service.count"
++            - convert_sum_to_gauge() where metric.name == "k8s.node.count"
++            - convert_sum_to_gauge() where metric.name == "k8s.job.count"
++            - convert_sum_to_gauge() where metric.name == "k8s.deployment.count"
++            - convert_sum_to_gauge() where metric.name == "k8s.pod.count"
++            - convert_sum_to_gauge() where metric.name == "k8s.namespace.count"
++            - convert_sum_to_gauge() where metric.name == "k8s.statefulset.count"
++            - convert_sum_to_gauge() where metric.name == "k8s.daemonset.count"
++            - convert_sum_to_gauge() where metric.name == "k8s.cronjob.count"
++
++      connectors:
++        count/k8s_entities:
++          datapoints:
++            k8s.service.count:
++              attributes:
++                - key: namespace
++                  default_value: unspecified_namespace
++                - key: type
++                  default_value: unspecified_service_type
++              conditions: [metric.name == "kube_service_spec_type"]
++            k8s.node.count:
++              conditions: [metric.name == "kube_node_info"]
++            k8s.job.count:
++              attributes:
++                - key: namespace
++                  default_value: unspecified_namespace
++              conditions: [metric.name == "kube_job_owner"]
++            k8s.deployment.count:
++              attributes:
++                - key: namespace
++                  default_value: unspecified_namespace
++              conditions: [metric.name == "kube_deployment_created"]
++            k8s.pod.count:
++              attributes:
++                - key: namespace
++                  default_value: unspecified_namespace
++              conditions: [metric.name == "kube_pod_info"]
++            k8s.namespace.count:
++              conditions: [metric.name == "kube_namespace_created"]
++            k8s.statefulset.count:
++              attributes:
++                - key: namespace
++                  default_value: unspecified_namespace
++              conditions:
++                - metric.name == "kube_statefulset_created"
++            k8s.daemonset.count:
++              attributes:
++                - key: namespace
++                  default_value: unspecified_namespace
++              conditions:
++                - metric.name == "kube_daemonset_created"
++            k8s.cronjob.count:
++              attributes:
++                - key: namespace
++                  default_value: unspecified_namespace
++              conditions:
++                - metric.name == "kube_cronjob_info"
++
++      exporters:
++        datadog/exporter:
++          orchestrator_explorer:
++            enabled: true
++
++      service:
++        pipelines:
++          logs:
++            receivers: [k8s_objects]
++            processors: [resource_detection/env]
++            exporters: [datadog/exporter]
++
++          metrics/otel_operator:
++            receivers: [prometheus/otel_operator]
++            processors:
++              - resource_detection/env
++              - cumulative_to_delta
++            exporters: [datadog/exporter]
++
++          metrics/count:
++            receivers: [prometheus/ksm]
++            exporters: [count/k8s_entities]
++
++          metrics:
++            receivers: [otlp, prometheus/ksm, count/k8s_entities]
++            processors:
++              - transform/ksm_to_dd
++              - transform/rename_uid
++              - groupbyattrs
++              - k8s_attributes
++              - resource_detection/env
++              - cumulative_to_delta
++              - transform/sum_to_gauge
++            exporters: [datadog/exporter]
++
++  daemon:
++    # Disable the chart-default daemon_scrape_configs.yaml Prometheus scrape.
++    scrape_configs_file: ""
++
++    # Lists are not merged with defaultCRConfig: repeat DD_API_KEY and DD_SITE.
++    env:
++      - name: DD_API_KEY
++        valueFrom:
++          secretKeyRef:
++            name: datadog-secret
++            key: api-key
++      - name: DD_SITE # e.g. datadoghq.com, us3.datadoghq.com, datadoghq.eu. Defaults to datadoghq.com.
++        valueFrom:
++          secretKeyRef:
++            name: datadog-secret
++            key: dd-site
++            optional: true
++      # Components the converter adds to the config:
++      #   infraattributes - Datadog container/pod tags from the local tagger
++      #   pprof, zpages   - debug endpoints collected by `otel-agent flare`
++      # Left out: prometheus (self-metrics are looped through OTLP, so its
++      # scrape of :8888 would fail), cumulativetodelta (already declared as
++      # cumulative_to_delta), health_check and datadog (already declared),
++      # ddflare (only used by the Agent's flare in connected mode).
++      - name: DD_OTELCOLLECTOR_CONVERTER_FEATURES
++        value: "infraattributes,pprof,zpages"
++
++    # Chart's daemon defaults set lower limits; raise to match defaultCRConfig.
++    resources:
++      limits:
++        cpu: 500m
++        memory: 1Gi
++      requests:
++        cpu: 200m
++        memory: 500Mi
++
++    presets:
++      # Disabled: Datadog Event Management doesn't handle the Kubernetes events of the k8s_objects receiver
++      # that this preset enables (OTEL-3509, https://datadoghq.atlassian.net/browse/OTEL-3509). The Datadog Agent of
++      # datadog-agent.yaml collects them instead, with eventCollection.collectKubernetesEvents. Once OTEL-3509
++      # is fixed, see ADAPT-EXISTING-CONFIG.md A-01 for the steps to enable this preset.
++      kubernetesEvents:
++        enabled: false
++      clusterMetrics:
++        enabled: false
++      kubeletMetrics:
++        enabled: true
++      hostMetrics:
++        enabled: true
++      # Chart's daemon defaults enable env disable it.
++      # env would stamp the collector pod's own identity (k8s.pod.name/namespace/ip,
++      # node.name, host.name) on incoming telemetry.
++      resourceDetection:
++        env:
++          enabled: false
++      logsCollection:
++        enabled: true
++        storeCheckpoints: true
++
++    config:
++      receivers:
++        file_log:
++          start_at: beginning
++
++        host_metrics:
++          scrapers:
++            cpu:
++              metrics:
++                system.cpu.physical.count:
++                  enabled: true
++                system.cpu.frequency:
++                  enabled: true
++            paging:
++              metrics:
++                system.paging.utilization:
++                  enabled: true
++            processes: {}
++
++        kubelet_stats:
++          node: ${env:K8S_NODE_NAME}
++
++        # cAdvisor metrics from the kubelet.
++        prometheus/cadvisor:
++          config:
++            scrape_configs:
++              - job_name: kubelet-cadvisor
++                scheme: https
++                metrics_path: /metrics/cadvisor
++                scrape_interval: 15s
++                scrape_timeout: 10s
++                honor_labels: true
++                honor_timestamps: true
++                authorization:
++                  type: Bearer
++                  credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
++                tls_config:
++                  insecure_skip_verify: true
++                kubernetes_sd_configs:
++                  - role: node
++                    selectors:
++                      - role: node
++                        field: metadata.name=${env:K8S_NODE_NAME}
++                relabel_configs:
++                  - action: replace
++                    replacement: kubelet
++                    target_label: job
++                  - action: replace
++                    source_labels: [__meta_kubernetes_node_name]
++                    target_label: node
++                metric_relabel_configs:
++                  # Drop the highest-cardinality / lowest-value cAdvisor series.
++                  - source_labels: [__name__]
++                    regex: container_cpu_(load_average_10s)
++                    action: drop
++                  - source_labels: [__name__]
++                    regex: container_fs_(io_current|reads_merged_total|sector_reads_total|sector_writes_total|writes_merged_total)
++                    action: drop
++                  - source_labels: [__name__]
++                    regex: container_memory_(mapped_file|swap)
++                    action: drop
++                  - source_labels: [__name__]
++                    regex: container_(file_descriptors|tasks_state|threads_max)
++                    action: drop
++                  - source_labels: [__name__]
++                    regex: container_spec_(cpu_period|cpu_quota|cpu_shares|memory_reservation_limit_bytes|memory_swap_limit_bytes)
++                    action: drop
++                  - source_labels: [__name__]
++                    regex: container_network_.*
++                    action: drop
++                  # Drop series where the cgroup id is set but the pod label is empty
++                  # (non-pod cgroups like system.slice and the kubelet's own resources).
++                  - source_labels: [id, pod]
++                    regex: .+;
++                    action: drop
++                  # Ignore the non-container metrics (from the cgroup or sandbox)
++                  - source_labels: [container]
++                    regex: ^(POD)?$
++                    action: drop
++
++      processors:
++        batch: null
++        resource/hostname: null
++
++        delta_to_rate:
++          metrics:
++            - k8s.pod.network.io
++            - k8s.pod.network.errors
++
++        delta_to_rate/cadvisor:
++          metrics:
++            - container_cpu_usage_seconds_total
++            - container_cpu_cfs_periods_total
++            - container_cpu_cfs_throttled_periods_total
++            - container_cpu_cfs_throttled_seconds_total
++            - container_cpu_system_seconds_total
++            - container_cpu_user_seconds_total
++            - container_fs_reads_bytes_total
++            - container_fs_writes_bytes_total
++
++        transform/cadvisor_labels:
++          metric_statements:
++            - context: datapoint
++              statements:
++                - set(attributes["k8s.pod.name"], attributes["pod"]) where attributes["pod"] != nil
++                - set(attributes["k8s.namespace.name"], attributes["namespace"]) where attributes["namespace"] != nil
++                - set(attributes["k8s.container.name"], attributes["container"]) where attributes["container"] != nil
++                - set(attributes["container.id"], attributes["name"]) where attributes["container"] != nil
++                - set(attributes["container.image.name"], attributes["image"]) where attributes["container"] != nil
++                - delete_key(attributes, "pod")
++                - delete_key(attributes, "namespace")
++                - delete_key(attributes, "container")
++                - delete_key(attributes, "name")
++                - delete_key(attributes, "image")
++                - delete_key(attributes, "id")
++            # Prometheus receiver sets these on the resource from the scrape job/instance;
++            # k8s_attributes cannot overwrite them, so drop them to let the workload's
++            # resource.opentelemetry.io/service.* annotations win.
++            - context: resource
++              statements:
++                - delete_key(attributes, "service.name")
++                - delete_key(attributes, "service.instance.id")
++
++        # Ref: https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/821a9d9c2c1623c4a0ceba5d47b57c48879c3f84/processor/groupbyattrsprocessor
++        # Prometheus metrics are flat, so we need to extract the resource from the datapoint labels
++        groupbyattrs:
++          keys:
++            - k8s.pod.name
++            - k8s.namespace.name
++            - k8s.container.name
++            - container.id
++
++      connectors:
++        datadog/connector:
++          traces:
++            compute_top_level_by_span_kind: true
++            peer_tags_aggregation: true
++            compute_stats_by_span_kind: true
++
++      exporters:
++        debug: null
++
++      extensions:
++        datadog:
++          deployment_type: daemonset
++
++      service:
++        pipelines:
++          logs:
++            receivers: [otlp]
++            processors: [resource_detection/env]
++            exporters: [datadog/exporter]
++
++          traces:
++            receivers: [otlp]
++            processors: [resource_detection/env]
++            exporters: [datadog/connector]
++
++          # Add sampling processors here if needed.
++          traces/sampling:
++            receivers: [datadog/connector]
++            exporters: [datadog/exporter]
++
++          metrics/span_metrics:
++            receivers: [datadog/connector]
++            exporters: [datadog/exporter]
++
++          metrics:
++            receivers: [otlp]
++            processors:
++              - resource_detection/env
++              - cumulative_to_delta
++              - delta_to_rate
++            exporters: [datadog/exporter]
++
++          metrics/cadvisor:
++            receivers: [prometheus/cadvisor]
++            processors:
++              - resource_detection/env
++              - transform/cadvisor_labels
++              - groupbyattrs
++              - k8s_attributes
++              - cumulative_to_delta
++              - delta_to_rate/cadvisor
++            exporters: [datadog/exporter]
++
++# DIFF: no workload uses the injection of the OpenTelemetry Operator, the SDKs are in the images (S-08)
++instrumentation:
++  enabled: false
+diff --git a/k8s-manifests/storedog-app/deployments/ads.yaml b/k8s-manifests/storedog-app/deployments/ads.yaml
+index d75eedd5..ea65f6b1 100644
+--- a/k8s-manifests/storedog-app/deployments/ads.yaml
++++ b/k8s-manifests/storedog-app/deployments/ads.yaml
+@@ -27,7 +27,17 @@ spec:
+       labels:
+         app: store-ads
+         team: advertisements
++        tags.datadoghq.com/service: store-ads
++        tags.datadoghq.com/version: "${DD_VERSION_ADS}"
++        tags.datadoghq.com/env: ${DD_ENV}
++        admission.datadoghq.com/enabled: "false" # no second SDK, and no injected DD_* variables (S-08)
+       annotations:
++        # Service identity (S-08, S-11): the SDK and the OpenTelemetry Collectors read these annotations
++        resource.opentelemetry.io/service.name: store-ads
++        resource.opentelemetry.io/service.version: "${DD_VERSION_ADS}"
++        resource.opentelemetry.io/deployment.environment.name: ${DD_ENV}
++        resource.opentelemetry.io/k8s.cluster.name: ${K8S_CLUSTER_NAME}
++        resource.opentelemetry.io/datadog.log.source: java
+         ad.datadoghq.com/ads.logs: '[{"source": "java"}]'
+     spec:
+       volumes:
+@@ -57,13 +67,16 @@ spec:
+                   key: DB_HOST
+             - name: DD_ENV
+               valueFrom:
+-                configMapKeyRef:
+-                  name: storedog-config
+-                  key: DD_ENV
++                fieldRef:
++                  fieldPath: metadata.labels['tags.datadoghq.com/env']
+             - name: DD_SERVICE
+-              value: store-ads
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.labels['tags.datadoghq.com/service']
+             - name: DD_VERSION
+-              value: ${DD_VERSION_ADS}
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.labels['tags.datadoghq.com/version']
+             - name: DD_RUNTIME_METRICS_ENABLED
+               value: "true"
+             - name: DD_PROFILING_ENABLED
+@@ -72,6 +85,65 @@ spec:
+               value: "true"
+             - name: DD_PROFILING_TIMELINE_ENABLED
+               value: "true"
++            # OpenTelemetry SDK configuration (S-08, O-04, S-04, S-05)
++            - name: OTEL_EXPORTER_OTLP_ENDPOINT
++              value: http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318
++            - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
++              value: delta
++            - name: OTEL_SEMCONV_STABILITY_OPT_IN
++              value: http,database,rpc,messaging
++            # Resource attributes (S-08), from the annotations of the pod and the downward API
++            - name: OTEL_SERVICE_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
++            - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
++            - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
++            - name: OTEL_RESOURCE_ATTRIBUTES_K8S_CLUSTER_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/k8s.cluster.name']
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.namespace
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.name
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.uid
++            - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: spec.nodeName
++            - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME # the name of this container
++              value: ads
++            - name: OTEL_RESOURCE_ATTRIBUTES # after the variables that it references
++              value: service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION),deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.cluster.name=$(OTEL_RESOURCE_ATTRIBUTES_K8S_CLUSTER_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME)
++            # Activation of the DDOT SDK (S-01)
++            - name: OTEL_TRACES_EXPORTER
++              value: otlp
++            - name: DD_TRACE_OTEL_ENABLED
++              value: "true"
++            - name: DD_METRICS_OTEL_ENABLED
++              value: "true"
++            - name: DD_TRACE_OTEL_SEMANTICS_ENABLED
++              value: "true"
++            - name: DD_LOGS_INJECTION
++              value: "true"
++            - name: DD_LOGS_OTEL_ENABLED # only the logs written with the OpenTelemetry Logs API (S-10)
++              value: "true"
++            - name: OTEL_TRACES_SPAN_METRICS_ENABLED # the DDOT Collector computes the APM RED metrics (C-02)
++              value: "false"
+           resources:
+             requests:
+               memory: "256Mi"
+diff --git a/k8s-manifests/storedog-app/deployments/backend.yaml b/k8s-manifests/storedog-app/deployments/backend.yaml
+index d278f596..4aa4ce5a 100644
+--- a/k8s-manifests/storedog-app/deployments/backend.yaml
++++ b/k8s-manifests/storedog-app/deployments/backend.yaml
+@@ -28,6 +28,10 @@ spec:
+         app: store-backend
+         team: backend
+       annotations:
++        # Service identity (C-03, S-11) of the logs and metrics that the DDOT Collector collects about this pod
++        resource.opentelemetry.io/service.name: store-backend
++        resource.opentelemetry.io/service.version: "${DD_VERSION_BACKEND}"
++        resource.opentelemetry.io/datadog.log.source: ruby
+         ad.datadoghq.com/backend.logs: '[{"source": "ruby", "auto_multi_line_detection": true}]'
+     spec:
+       volumes:
+diff --git a/k8s-manifests/storedog-app/deployments/discounts.yaml b/k8s-manifests/storedog-app/deployments/discounts.yaml
+index f28e1ab4..6737f339 100644
+--- a/k8s-manifests/storedog-app/deployments/discounts.yaml
++++ b/k8s-manifests/storedog-app/deployments/discounts.yaml
+@@ -27,7 +27,17 @@ spec:
+       labels:
+         app: store-discounts
+         team: discounts
++        tags.datadoghq.com/service: store-discounts
++        tags.datadoghq.com/version: "${DD_VERSION_DISCOUNTS}"
++        tags.datadoghq.com/env: ${DD_ENV}
++        admission.datadoghq.com/enabled: "false" # no second SDK, and no injected DD_* variables (S-08)
+       annotations:
++        # Service identity (S-08, S-11): the SDK and the OpenTelemetry Collectors read these annotations
++        resource.opentelemetry.io/service.name: store-discounts
++        resource.opentelemetry.io/service.version: "${DD_VERSION_DISCOUNTS}"
++        resource.opentelemetry.io/deployment.environment.name: ${DD_ENV}
++        resource.opentelemetry.io/k8s.cluster.name: ${K8S_CLUSTER_NAME}
++        resource.opentelemetry.io/datadog.log.source: python
+         ad.datadoghq.com/discounts.logs: '[{"source": "python"}]'
+     spec:
+       volumes:
+@@ -61,13 +71,16 @@ spec:
+                   key: DB_HOST
+             - name: DD_ENV
+               valueFrom:
+-                configMapKeyRef:
+-                  name: storedog-config
+-                  key: DD_ENV
++                fieldRef:
++                  fieldPath: metadata.labels['tags.datadoghq.com/env']
+             - name: DD_SERVICE
+-              value: store-discounts
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.labels['tags.datadoghq.com/service']
+             - name: DD_VERSION
+-              value: ${DD_VERSION_DISCOUNTS}
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.labels['tags.datadoghq.com/version']
+             - name: DD_RUNTIME_METRICS_ENABLED
+               value: "true"
+             - name: DD_PROFILING_ENABLED
+@@ -76,6 +89,67 @@ spec:
+               value: "true"
+             - name: DD_PROFILING_TIMELINE_ENABLED
+               value: "true"
++            # OpenTelemetry SDK configuration (S-08, O-04, S-04, S-05)
++            - name: OTEL_EXPORTER_OTLP_ENDPOINT
++              value: http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318
++            - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
++              value: delta
++            - name: OTEL_SEMCONV_STABILITY_OPT_IN
++              value: http,database,rpc,messaging
++            # Resource attributes (S-08), from the annotations of the pod and the downward API
++            - name: OTEL_SERVICE_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
++            - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
++            - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
++            - name: OTEL_RESOURCE_ATTRIBUTES_K8S_CLUSTER_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/k8s.cluster.name']
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.namespace
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.name
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.uid
++            - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: spec.nodeName
++            - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME # the name of this container
++              value: discounts
++            - name: OTEL_RESOURCE_ATTRIBUTES # after the variables that it references
++              value: service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION),deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.cluster.name=$(OTEL_RESOURCE_ATTRIBUTES_K8S_CLUSTER_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME)
++            # Activation of the DDOT SDK (S-01)
++            - name: OTEL_TRACES_EXPORTER
++              value: otlp
++            - name: DD_TRACE_OTEL_ENABLED
++              value: "true"
++            - name: DD_METRICS_OTEL_ENABLED
++              value: "true"
++            - name: DD_TRACE_OTEL_SEMANTICS_ENABLED
++              value: "true"
++            - name: DD_LOGS_INJECTION
++              value: "true"
++            - name: DD_LOGS_OTEL_ENABLED # the DDOT Collector tails the standard output (S-10)
++              value: "false"
++            - name: OTEL_TRACES_SPAN_METRICS_ENABLED # the DDOT Collector computes the APM RED metrics (C-02)
++              value: "false"
++            - name: DD_TRACE_STATS_COMPUTATION_ENABLED # ddtrace would also send its own APM RED metrics to the Datadog Agent, under the Datadog SDK names
++              value: "false"
+           resources:
+             requests:
+               memory: "128Mi"
+diff --git a/k8s-manifests/storedog-app/deployments/frontend.yaml b/k8s-manifests/storedog-app/deployments/frontend.yaml
+index 0a64ec5e..c6ed7379 100644
+--- a/k8s-manifests/storedog-app/deployments/frontend.yaml
++++ b/k8s-manifests/storedog-app/deployments/frontend.yaml
+@@ -27,7 +27,17 @@ spec:
+       labels:
+         app: store-frontend-api
+         team: frontend
++        tags.datadoghq.com/service: store-frontend-api
++        tags.datadoghq.com/version: "${NEXT_PUBLIC_DD_VERSION_FRONTEND}"
++        tags.datadoghq.com/env: ${DD_ENV}
++        admission.datadoghq.com/enabled: "false" # no second SDK, and no injected DD_* variables (S-08)
+       annotations:
++        # Service identity (S-08, S-11): the SDK and the OpenTelemetry Collectors read these annotations
++        resource.opentelemetry.io/service.name: store-frontend-api
++        resource.opentelemetry.io/service.version: "${NEXT_PUBLIC_DD_VERSION_FRONTEND}"
++        resource.opentelemetry.io/deployment.environment.name: ${DD_ENV}
++        resource.opentelemetry.io/k8s.cluster.name: ${K8S_CLUSTER_NAME}
++        resource.opentelemetry.io/datadog.log.source: nodejs
+         ad.datadoghq.com/frontend.logs: '[{"source": "nodejs", "auto_multi_line_detection": true}]'
+     spec:
+       volumes:
+@@ -110,16 +120,16 @@ spec:
+                   key: dd_client_token
+             - name: DD_ENV
+               valueFrom:
+-                configMapKeyRef:
+-                  name: storedog-config
+-                  key: DD_ENV
++                fieldRef:
++                  fieldPath: metadata.labels['tags.datadoghq.com/env']
+             - name: DD_SERVICE
+-              value: store-frontend-api
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.labels['tags.datadoghq.com/service']
+             - name: DD_VERSION
+               valueFrom:
+-                configMapKeyRef:
+-                  name: storedog-config
+-                  key: NEXT_PUBLIC_DD_VERSION_FRONTEND
++                fieldRef:
++                  fieldPath: metadata.labels['tags.datadoghq.com/version']
+             - name: DD_RUNTIME_METRICS_ENABLED
+               value: "true"
+             - name: DD_PROFILING_ENABLED
+@@ -128,6 +138,65 @@ spec:
+               value: "true"
+             - name: DD_PROFILING_TIMELINE_ENABLED
+               value: "true"
++            # OpenTelemetry SDK configuration (S-08, O-04, S-04, S-05)
++            - name: OTEL_EXPORTER_OTLP_ENDPOINT
++              value: http://opentelemetry-kube-stack-daemon-collector.opentelemetry-operator-system.svc.cluster.local:4318
++            - name: OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
++              value: delta
++            - name: OTEL_SEMCONV_STABILITY_OPT_IN
++              value: http,database,rpc,messaging
++            # Resource attributes (S-08), from the annotations of the pod and the downward API
++            - name: OTEL_SERVICE_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.name']
++            - name: OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/service.version']
++            - name: OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/deployment.environment.name']
++            - name: OTEL_RESOURCE_ATTRIBUTES_K8S_CLUSTER_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.annotations['resource.opentelemetry.io/k8s.cluster.name']
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.namespace
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.name
++            - name: OTEL_RESOURCE_ATTRIBUTES_POD_UID
++              valueFrom:
++                fieldRef:
++                  fieldPath: metadata.uid
++            - name: OTEL_RESOURCE_ATTRIBUTES_NODE_NAME
++              valueFrom:
++                fieldRef:
++                  fieldPath: spec.nodeName
++            - name: OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME # the name of this container
++              value: frontend
++            - name: OTEL_RESOURCE_ATTRIBUTES # after the variables that it references
++              value: service.version=$(OTEL_RESOURCE_ATTRIBUTES_SERVICE_VERSION),deployment.environment.name=$(OTEL_RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME),k8s.cluster.name=$(OTEL_RESOURCE_ATTRIBUTES_K8S_CLUSTER_NAME),k8s.namespace.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE),k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),k8s.pod.uid=$(OTEL_RESOURCE_ATTRIBUTES_POD_UID),k8s.container.name=$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME),service.instance.id=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAMESPACE).$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME).$(OTEL_RESOURCE_ATTRIBUTES_CONTAINER_NAME)
++            # Activation of the DDOT SDK (S-01)
++            - name: OTEL_TRACES_EXPORTER
++              value: otlp
++            - name: DD_TRACE_OTEL_ENABLED
++              value: "true"
++            - name: DD_METRICS_OTEL_ENABLED
++              value: "true"
++            - name: DD_TRACE_OTEL_SEMANTICS_ENABLED
++              value: "true"
++            - name: DD_LOGS_INJECTION
++              value: "true"
++            - name: DD_LOGS_OTEL_ENABLED # the DDOT Collector tails the standard output (S-10)
++              value: "false"
++            - name: OTEL_TRACES_SPAN_METRICS_ENABLED # the DDOT Collector computes the APM RED metrics (C-02)
++              value: "false"
+           resources:
+             requests:
+               memory: "256Mi"
+diff --git a/k8s-manifests/storedog-app/deployments/nginx.yaml b/k8s-manifests/storedog-app/deployments/nginx.yaml
+index cee72ba0..390aff9b 100644
+--- a/k8s-manifests/storedog-app/deployments/nginx.yaml
++++ b/k8s-manifests/storedog-app/deployments/nginx.yaml
+@@ -36,6 +36,10 @@ spec:
+         tags.datadoghq.com/service: service-proxy
+         tags.datadoghq.com/version: ${DD_VERSION_NGINX}
+       annotations:
++        # Service identity (C-03, S-11) of the logs and metrics that the DDOT Collector collects about this pod
++        resource.opentelemetry.io/service.name: service-proxy
++        resource.opentelemetry.io/service.version: "${DD_VERSION_NGINX}"
++        resource.opentelemetry.io/datadog.log.source: nginx
+         ad.datadoghq.com/service-proxy.logs: '[{"source": "nginx"}]'
+         ad.datadoghq.com/service-proxy.checks: |
+           {
+@@ -71,6 +75,12 @@ spec:
+               value: service-proxy
+             - name: DD_VERSION
+               value: ${DD_VERSION_NGINX}
++            # Keep every trace: the services on a DDOT SDK follow the sampling decision of this one, and the DDOT Collector
++            # only counts the requests of the traces that it receives
++            - name: DD_TRACE_SAMPLE_RATE
++              value: "1"
++            - name: DD_TRACE_RATE_LIMIT # traces per second. The default, 100, also drops traces
++              value: "100000"
+             - name: DD_TRACE_AGENT_URL
+               value: 'unix:///var/run/datadog/apm.socket'
+           resources:
+diff --git a/k8s-manifests/storedog-app/deployments/worker.yaml b/k8s-manifests/storedog-app/deployments/worker.yaml
+index c0eb658f..f85c9012 100644
+--- a/k8s-manifests/storedog-app/deployments/worker.yaml
++++ b/k8s-manifests/storedog-app/deployments/worker.yaml
+@@ -16,6 +16,10 @@ spec:
+         app: store-worker
+         team: backend
+       annotations:
++        # Service identity (C-03, S-11) of the logs and metrics that the DDOT Collector collects about this pod
++        resource.opentelemetry.io/service.name: store-worker
++        resource.opentelemetry.io/service.version: "${DD_VERSION_BACKEND}"
++        resource.opentelemetry.io/datadog.log.source: ruby
+         ad.datadoghq.com/worker.logs: '[{"source": "ruby", "auto_multi_line_detection": true}]'
+     spec:
+       volumes:
+diff --git a/k8s-manifests/storedog-app/statefulsets/postgres.yaml b/k8s-manifests/storedog-app/statefulsets/postgres.yaml
+index ae63acdd..a284119c 100644
+--- a/k8s-manifests/storedog-app/statefulsets/postgres.yaml
++++ b/k8s-manifests/storedog-app/statefulsets/postgres.yaml
+@@ -33,6 +33,10 @@ spec:
+         tags.datadoghq.com/service: store-db
+         tags.datadoghq.com/version: "15.0"
+       annotations:
++        # Service identity (C-03, S-11) of the logs and metrics that the DDOT Collector collects about this pod
++        resource.opentelemetry.io/service.name: store-db
++        resource.opentelemetry.io/service.version: "15.0"
++        resource.opentelemetry.io/datadog.log.source: postgresql
+         ad.datadoghq.com/postgres.logs: '[{"source": "postgresql", "auto_multi_line_detection": true}]'
+         ad.datadoghq.com/postgres.checks: |
+           {
+diff --git a/k8s-manifests/storedog-app/statefulsets/redis.yaml b/k8s-manifests/storedog-app/statefulsets/redis.yaml
+index 49fdf08c..5dbbbfde 100644
+--- a/k8s-manifests/storedog-app/statefulsets/redis.yaml
++++ b/k8s-manifests/storedog-app/statefulsets/redis.yaml
+@@ -33,6 +33,10 @@ spec:
+         tags.datadoghq.com/service: redis
+         tags.datadoghq.com/version: "6.2"
+       annotations:
++        # Service identity (C-03, S-11) of the logs and metrics that the DDOT Collector collects about this pod
++        resource.opentelemetry.io/service.name: redis
++        resource.opentelemetry.io/service.version: "6.2"
++        resource.opentelemetry.io/datadog.log.source: redis
+         ad.datadoghq.com/redis.logs: '[{"source": "redis"}]'
+         ad.datadoghq.com/redis.checks: |
+           {
+diff --git a/services/ads/java/Dockerfile b/services/ads/java/Dockerfile
+index becc7059..693cc794 100644
+--- a/services/ads/java/Dockerfile
++++ b/services/ads/java/Dockerfile
+@@ -30,6 +30,6 @@ ENV APP_HOME=/usr/app/ \
+ WORKDIR $APP_HOME
+ COPY --from=temp_build_image $APP_HOME/build/libs/*.jar store-ads.jar
+ 
+-RUN wget -O dd-java-agent.jar 'https://dtdg.co/latest-java-tracer'
++RUN wget -O dd-java-agent.jar 'https://repo1.maven.org/maven2/com/datadoghq/dd-java-agent/1.70.0/dd-java-agent-1.70.0.jar'
+ 
+ ENTRYPOINT ["java", "-javaagent:/usr/app/dd-java-agent.jar", "-jar", "store-ads.jar"]
+diff --git a/services/ddot-collector/config.yaml b/services/ddot-collector/config.yaml
+new file mode 100644
+index 00000000..b8a9b9ae
+--- /dev/null
++++ b/services/ddot-collector/config.yaml
+@@ -0,0 +1,66 @@
++# DDOT Collector configuration for Docker Compose, from "Containers outside Kubernetes" of
++# https://github.com/DataDog/opentelemetry-examples/blob/b0256b2/guides/kubernetes/configuration/opentelemetry-kube-stack/ddot/ADAPT-EXISTING-CONFIG.md
++# The Datadog Agent keeps collecting the container logs, the container metrics and the checks
++receivers:
++  otlp:
++    protocols:
++      grpc:
++        endpoint: 0.0.0.0:4317
++      http:
++        endpoint: 0.0.0.0:4318
++processors:
++  # Only for the telemetry that has no deployment.environment.name: insert keeps the SDK's value (C-11)
++  resource/global:
++    attributes:
++      - action: insert
++        key: deployment.environment.name
++        value: ${env:DD_ENV}
++  # The converter doesn't add it with DD_OTELCOLLECTOR_CONVERTER_FEATURES=pprof,zpages (C-06)
++  cumulative_to_delta: {}
++connectors:
++  datadog/connector:
++    traces:
++      compute_stats_by_span_kind: true
++      compute_top_level_by_span_kind: true
++      peer_tags_aggregation: true
++exporters:
++  datadog/exporter:
++    api:
++      key: ${env:DD_API_KEY}
++      site: ${env:DD_SITE}
++extensions:
++  datadog:
++    api:
++      key: ${env:DD_API_KEY}
++      site: ${env:DD_SITE}
++  health_check:
++    endpoint: 0.0.0.0:13133
++service:
++  extensions: [health_check, datadog]
++  pipelines:
++    traces:
++      receivers: [otlp]
++      processors: [resource/global]
++      exporters: [datadog/connector]
++    traces/sampling:
++      receivers: [datadog/connector]
++      exporters: [datadog/exporter]
++    metrics/span_metrics:
++      receivers: [datadog/connector]
++      exporters: [datadog/exporter]
++    metrics:
++      receivers: [otlp]
++      processors: [resource/global, cumulative_to_delta]
++      exporters: [datadog/exporter]
++    logs:
++      receivers: [otlp]
++      processors: [resource/global]
++      exporters: [datadog/exporter]
++  telemetry:
++    metrics:
++      readers:
++        - periodic:
++            exporter:
++              otlp:
++                endpoint: http://localhost:4318
++                protocol: http/protobuf
+diff --git a/services/discounts/discounts.py b/services/discounts/discounts.py
+index d4bb3677..51221f9a 100644
+--- a/services/discounts/discounts.py
++++ b/services/discounts/discounts.py
+@@ -1,4 +1,5 @@
+ from ddtrace import patch
++import opentelemetry.metrics  # noqa: F401 - ddtrace sets up its OTLP metrics on the first import of opentelemetry (OTEL-3485)
+ import json_log_formatter
+ from ddtrace import tracer
+ import traceback
+diff --git a/services/discounts/requirements.txt b/services/discounts/requirements.txt
+index 371eaebc..95a75f90 100644
+--- a/services/discounts/requirements.txt
++++ b/services/discounts/requirements.txt
+@@ -1,7 +1,11 @@
+ certifi==2026.10.19
+ chardet==4.0.0
+ click==8.5.0
+-ddtrace==4.16.1
++ddtrace[opentelemetry]==4.18.0
++# Workaround for https://github.com/DataDog/dd-trace-py/issues/22793: remove these three pins once ddtrace supports 1.46
++opentelemetry-api<1.46
++opentelemetry-sdk<1.46
++opentelemetry-exporter-otlp<1.46
+ Flask==3.1.3
+ Flask-Cors==6.0.5
+ Flask-SQLAlchemy==3.1.1

@@ -1,0 +1,14 @@
+ddtrace                                  4.18.0
+ddtrace-internal                         0.3.0
+grpcio                                   1.86.1
+opentelemetry-api                        1.45.3
+opentelemetry-exporter-http-transport    0.66b3
+opentelemetry-exporter-otlp              1.45.3
+opentelemetry-exporter-otlp-common       0.66b3
+opentelemetry-exporter-otlp-proto-common 1.45.3
+opentelemetry-exporter-otlp-proto-grpc   1.45.3
+opentelemetry-exporter-otlp-proto-http   1.45.3
+opentelemetry-proto                      1.45.3
+opentelemetry-sdk                        1.45.3
+opentelemetry-semantic-conventions       0.66b3
+protobuf                                 7.36.1

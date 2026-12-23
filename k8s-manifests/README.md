@@ -12,6 +12,7 @@ k8s-manifests/
 │   ├── provisioner/
 │   └── storage/
 ├── datadog/
+├── opentelemetry/
 └── storedog-app/
     ├── configmaps/
     ├── secrets/
@@ -21,6 +22,7 @@ k8s-manifests/
 
 - **`cluster-setup/`**: Manifests for cluster-wide components (storage and provisioner).
 - **`datadog/`**: Datadog agent manifest for observability.
+- **`opentelemetry/`**: Helm values of the DDOT Collector, which receives the OTLP telemetry of the `ads`, `discounts` and `frontend` services, and collects the pod logs, the Kubernetes objects and the infrastructure metrics. See [OPENTELEMETRY.md](../OPENTELEMETRY.md).
 - **`storedog-app/`**: All manifests for the Storedog application, organized by resource type (configmaps, secrets, deployments, statefulsets).
 
 ## Cluster Prerequisites
@@ -104,6 +106,8 @@ The deployment process uses several environment variables to template image loca
 | `REGISTRY_URL`                | Container registry base URL                 | `localhost:5000`               |
 | `SD_TAG`                      | Storedog image tag/version                  | `latest`                       |
 | `DD_ENV`                      | Datadog environment                         | `storedog-k8s`                 |
+| `K8S_CLUSTER_NAME`            | Kubernetes cluster name, for the Datadog Agent and the OpenTelemetry Collectors | `storedog-k8s` |
+| `DD_SITE`                     | Datadog site of the OpenTelemetry Collectors (for secret creation) | `datadoghq.com` |
 | `DD_VERSION_ADS`              | Version tag for ads service                 | `1.0.0`                        |
 | `DD_VERSION_ADS_PYTHON`       | Version tag for ads Python service (optional) | `1.0.0`                        |
 | `DD_VERSION_BACKEND`          | Version tag for backend & worker services   | `1.0.0`                        |
@@ -140,6 +144,7 @@ export SD_TAG=1.5.0
 
 ```bash
 export DD_ENV=storedog-k8s
+export K8S_CLUSTER_NAME=storedog-k8s
 export DD_VERSION_ADS=1.0.0
 export DD_VERSION_ADS_PYTHON=1.0.0
 export DD_VERSION_BACKEND=1.0.0
@@ -179,7 +184,8 @@ To test TLS on a local cluster instead, keep `ENABLE_SSL=true` and mount a certi
 ```bash
 helm repo add datadog https://helm.datadoghq.com
 helm repo update
-helm install datadog-operator datadog/datadog-operator
+helm install datadog-operator datadog/datadog-operator \
+  --set-string 'podAnnotations.resource\.opentelemetry\.io/datadog\.log\.source=agent'
 ```
 
 2. Create a Kubernetes secret with your Datadog API and app keys:
@@ -194,6 +200,39 @@ kubectl create secret generic datadog-secret \
 
 ```bash
 envsubst < k8s-manifests/datadog/datadog-agent.yaml | kubectl apply -f -
+```
+
+### Deploy the OpenTelemetry Collectors
+
+Deploy them before Storedog: the `ads`, `discounts` and `frontend` services send their telemetry to them.
+
+1. Install cert-manager, for the admission webhook of the OpenTelemetry Operator. Skip this step if the cluster already runs it (`kubectl get crd certificates.cert-manager.io`).
+
+```bash
+helm install cert-manager cert-manager --repo https://charts.jetstack.io --version v1.21.3 \
+  --namespace cert-manager --create-namespace --set crds.enabled=true --wait --timeout 5m
+```
+
+2. Create the secret of the OpenTelemetry Collectors, with your Datadog API key and site. Set the same site in `spec.global.site` of `datadog/datadog-agent.yaml`.
+
+```bash
+kubectl create namespace opentelemetry-operator-system
+kubectl create secret generic datadog-secret -n opentelemetry-operator-system \
+  --from-file=api-key=<(printf %s "$DD_API_KEY") \
+  --from-literal=dd-site=${DD_SITE:-datadoghq.com}
+```
+
+3. Install the OpenTelemetry Operator and the DDOT Collectors.
+
+> [!IMPORTANT]
+> Keep the list of variables of `envsubst`. Without it, `envsubst` also empties the `${env:...}` references of the OpenTelemetry Collector configuration, such as the API key.
+
+```bash
+envsubst '${DD_ENV} ${K8S_CLUSTER_NAME}' < k8s-manifests/opentelemetry/values.yaml > /tmp/otel-values.yaml
+helm upgrade --install opentelemetry-kube-stack opentelemetry-kube-stack \
+  --repo https://open-telemetry.github.io/opentelemetry-helm-charts --version 0.29.0 \
+  --namespace opentelemetry-operator-system --wait --timeout 5m -f /tmp/otel-values.yaml
+kubectl rollout status daemonset/opentelemetry-kube-stack-daemon-collector -n opentelemetry-operator-system
 ```
 
 ### Deploy Cluster Setup and Storedog

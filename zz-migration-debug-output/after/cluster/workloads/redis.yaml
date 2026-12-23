@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  annotations: {}
+  labels:
+    app: redis
+    tags.datadoghq.com/service: redis
+    tags.datadoghq.com/version: '6.2'
+    team: database
+  name: redis
+  namespace: storedog
+spec:
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  podManagementPolicy: OrderedReady
+  replicas: 1
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: redis
+  serviceName: redis
+  template:
+    metadata:
+      annotations:
+        ad.datadoghq.com/redis.checks: "{\n  \"redisdb\": {\n  \"init_config\": {},\n\
+          \  \"instances\": [{\"host\":\"%%host%%\", \"port\":6379}]\n  }\n}\n"
+        ad.datadoghq.com/redis.logs: '[{"source": "redis"}]'
+        resource.opentelemetry.io/datadog.log.source: redis
+        resource.opentelemetry.io/service.name: redis
+        resource.opentelemetry.io/service.version: '6.2'
+      labels:
+        app: redis
+        tags.datadoghq.com/service: redis
+        tags.datadoghq.com/version: '6.2'
+        team: database
+    spec:
+      containers:
+      - image: redis:6.2-alpine
+        imagePullPolicy: IfNotPresent
+        name: redis
+        ports:
+        - containerPort: 6379
+          name: redis
+          protocol: TCP
+        resources: {}
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /data
+          name: redis-data
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 30
+  updateStrategy:
+    rollingUpdate:
+      maxUnavailable: 1
+      partition: 0
+    type: RollingUpdate
+  volumeClaimTemplates:
+  - apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      name: redis-data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 1Gi
+      volumeMode: Filesystem
+    status:
+      phase: Pending
