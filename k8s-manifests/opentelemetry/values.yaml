@@ -34,6 +34,10 @@ kube-state-metrics:
 # not supported by the resource detection processor, set k8s.cluster.name via
 # a resource/cluster processor (see README).
 defaultCRConfig:
+  # The DDOT Collector writes the text format of the Datadog Agent: this source selects the Datadog Agent logs pipeline,
+  # which sets the status of each line (C-17)
+  podAnnotations:
+    resource.opentelemetry.io/datadog.log.source: agent
   env:
     - name: DD_API_KEY
       valueFrom:
