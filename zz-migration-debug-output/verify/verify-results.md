@@ -79,3 +79,8 @@ Then deployed to the cluster at 15:10 UTC, with the DDOT Collector 7.87.0. `afte
 this change, and still shows the operators. In Datadog, the lines of the new Datadog Agent, Datadog Cluster Agent and
 Datadog Operator pods have the source `agent` and the status of their level: 37 `WARN` lines as warn, and 2 `ERROR`
 lines as error. The application logs still arrive with their own source.
+
+The DDOT Collector pods got the source `agent` too, at 15:17 UTC. The DDOT Collector writes the text format of the
+Datadog Agent, with or without `encoding: json`. The 20 `WARN` lines of the two new pods arrived as warn. A test pod
+that wrote an `ERROR` line in this format got the status error. The `klog` lines of the Kubernetes client library stay
+info.

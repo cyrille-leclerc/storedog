@@ -613,10 +613,10 @@ index 667f89e1..492caff2 100644
 +          value: "true"
 diff --git a/k8s-manifests/opentelemetry/values.yaml b/k8s-manifests/opentelemetry/values.yaml
 new file mode 100644
-index 00000000..48885575
+index 00000000..a548e053
 --- /dev/null
 +++ b/k8s-manifests/opentelemetry/values.yaml
-@@ -0,0 +1,573 @@
+@@ -0,0 +1,577 @@
 +# Values of the opentelemetry-kube-stack Helm chart 0.29.0: the DDOT Collector as a DaemonSet (OTLP, pod logs, host and
 +# container metrics) and as a Deployment (Kubernetes objects and state). Copied from the reference values, without the
 +# sections that Storedog doesn't use (Instrumentation, host profiler):
@@ -653,6 +653,10 @@ index 00000000..48885575
 +# not supported by the resource detection processor, set k8s.cluster.name via
 +# a resource/cluster processor (see README).
 +defaultCRConfig:
++  # The DDOT Collector writes the text format of the Datadog Agent: this source selects the Datadog Agent logs pipeline,
++  # which sets the status of each line (C-17)
++  podAnnotations:
++    resource.opentelemetry.io/datadog.log.source: agent
 +  env:
 +    - name: DD_API_KEY
 +      valueFrom:

@@ -433,6 +433,8 @@ spec:
       cpu: 200m
       memory: 500Mi
   securityContext: {}
+  podAnnotations:
+    resource.opentelemetry.io/datadog.log.source: agent
   env:
   - name: K8S_NODE_NAME
     valueFrom:

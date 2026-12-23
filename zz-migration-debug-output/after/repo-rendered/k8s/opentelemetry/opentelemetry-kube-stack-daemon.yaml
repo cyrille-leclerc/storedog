@@ -425,6 +425,8 @@ spec:
   securityContext:
     runAsUser: 0
     runAsGroup: 0
+  podAnnotations:
+    resource.opentelemetry.io/datadog.log.source: agent
   volumeMounts:
   - name: varlogpods
     mountPath: /var/log/pods

@@ -22,7 +22,18 @@
  # Apply resourceAttributes with action: insert. The chart's default, upsert, overwrites the values that the telemetry
  # already has.
  resourceAttributesAction: insert
-@@ -382,66 +386,6 @@
+@@ -30,6 +34,10 @@
+ # not supported by the resource detection processor, set k8s.cluster.name via
+ # a resource/cluster processor (see README).
+ defaultCRConfig:
++  # The DDOT Collector writes the text format of the Datadog Agent: this source selects the Datadog Agent logs pipeline,
++  # which sets the status of each line (C-17)
++  podAnnotations:
++    resource.opentelemetry.io/datadog.log.source: agent
+   env:
+     - name: DD_API_KEY
+       valueFrom:
+@@ -382,66 +390,6 @@
        receivers:
          file_log:
            start_at: beginning
@@ -89,7 +100,7 @@
  
          host_metrics:
            scrapers:
-@@ -623,293 +567,7 @@
+@@ -623,293 +571,7 @@
                - cumulative_to_delta
                - delta_to_rate/cadvisor
              exporters: [datadog/exporter]
@@ -123,7 +134,7 @@
 -            name: datadog-secret
 -            key: dd-site
 -            optional: true
- 
+-
 -    # Enable the chart integrations the Host Profiler relies on. The profiling
 -    # preset configures host-level profiling settings such as hostPID and the
 -    # profile receiver wiring; kubernetesAttributes adds Kubernetes metadata.
@@ -201,7 +212,7 @@
 -      # /tmp is required because the container uses a read-only root filesystem.
 -      - name: tmpdir
 -        mountPath: /tmp
--
+ 
 -    volumes:
 -      - name: tmpdir
 -        emptyDir: {}
