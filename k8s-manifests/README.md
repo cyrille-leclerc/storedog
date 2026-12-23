@@ -184,7 +184,8 @@ To test TLS on a local cluster instead, keep `ENABLE_SSL=true` and mount a certi
 ```bash
 helm repo add datadog https://helm.datadoghq.com
 helm repo update
-helm install datadog-operator datadog/datadog-operator
+helm install datadog-operator datadog/datadog-operator \
+  --set-string 'podAnnotations.resource\.opentelemetry\.io/datadog\.log\.source=agent'
 ```
 
 2. Create a Kubernetes secret with your Datadog API and app keys:

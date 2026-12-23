@@ -45,6 +45,8 @@ spec:
     # Used to monitor pods running on the control plane nodes.
     # This is required for etcd integration.
     nodeAgent:
+      annotations: # selects the Datadog Agent logs pipeline, which sets the status of each line (A-05)
+        resource.opentelemetry.io/datadog.log.source: agent
       tolerations:
         - key: node-role.kubernetes.io/control-plane
           operator: Exists
@@ -52,7 +54,7 @@ spec:
       env:
         - name: DD_CLOUD_PROVIDER_METADATA
           value: "[]"
-        - name: DD_LOG_FORMAT_JSON # parsed by the daemon OpenTelemetry Collector, which tails these logs (A-05)
+        - name: DD_LOG_FORMAT_JSON # Datadog turns the JSON fields into log attributes (A-05)
           value: "true"
       containers:
         agent:
@@ -100,6 +102,8 @@ spec:
           #       service: kube-apiserver-audit
           #       source: kubernetes.audit
     clusterAgent:
+      annotations: # selects the Datadog Agent logs pipeline, which sets the status of each line (A-05)
+        resource.opentelemetry.io/datadog.log.source: agent
       env:
         - name: DD_LOG_FORMAT_JSON # (A-05)
           value: "true"
