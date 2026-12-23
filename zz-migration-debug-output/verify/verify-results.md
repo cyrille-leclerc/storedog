@@ -64,9 +64,8 @@ On Kubernetes, the same day, with only the image tag of the DDOT Collectors chan
 ## Log source of the Datadog Agent and Datadog Operator logs
 
 Added after the dry run, on 2026-12-23. The manifests now set `resource.opentelemetry.io/datadog.log.source: agent`
-on these pods, instead of parsing their JSON logs in the DDOT Collector (DataDog/opentelemetry-examples#627). The
-cluster wasn't updated: `after/cluster/` still shows the operators. Test pods wrote one line of each format, in a
-namespace that the operators ignore:
+on these pods, instead of parsing their JSON logs in the DDOT Collector (DataDog/opentelemetry-examples#627). Test
+pods wrote one line of each format, in a namespace that the operators ignore:
 
 | Log line | Status without a source | Status with `agent` |
 |---|---|---|
@@ -75,3 +74,8 @@ namespace that the operators ignore:
 | `system-probe-lite`, text, `WARN` | info | warn |
 | Agent Data Plane, JSON, `WARN` | info | warn |
 | Datadog Operator, JSON, `ERROR` | info | error |
+
+Then deployed to the cluster at 15:10 UTC, with the DDOT Collector 7.87.0. `after/cluster/` is the capture from before
+this change, and still shows the operators. In Datadog, the lines of the new Datadog Agent, Datadog Cluster Agent and
+Datadog Operator pods have the source `agent` and the status of their level: 37 `WARN` lines as warn, and 2 `ERROR`
+lines as error. The application logs still arrive with their own source.
