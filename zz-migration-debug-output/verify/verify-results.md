@@ -49,3 +49,14 @@ Datadog needs one to two minutes to receive all the metrics: a first query of th
 - **`frontend` logs six page errors** (`permalink` of undefined, HTML instead of JSON) at the start of the new pod. The baseline has five error lines.
 - **Upload error:** the DDOT Collector of Docker Compose had one temporary error at 09:43:17 when it sent its own telemetry.
 - **Kubernetes events:** the last query for the `storedog` namespace was empty because nothing happened there after 09:50:30. Earlier events arrived.
+
+## Second check with the DDOT Collector 7.87.0
+
+On Kubernetes, the same day, with only the image tag of the DDOT Collectors changed to 7.87.0. The manifests of this branch still use 7.86.0.
+
+| Check | Result |
+|---|---|
+| APM RED metrics of `ads`, load test of up to 510 requests per second, 14:35:50 to 14:36:40 | 13,894 counted, 13,894 in the access log of `service-proxy` |
+| Multi-line logs in one entry | **Failed**, as with 7.86.0: three errors gave nine entries (finding F15) |
+| Infrastructure tags lost with 7.86.0 (finding F9) | Present on the traces and logs of `discounts` |
+| `Impossible to reach Kubelet` warning | None |
