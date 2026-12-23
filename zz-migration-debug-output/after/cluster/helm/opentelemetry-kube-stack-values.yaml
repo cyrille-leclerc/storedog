@@ -463,10 +463,6 @@ collectors:
           optional: true
     - name: DD_OTELCOLLECTOR_CONVERTER_FEATURES
       value: infraattributes,pprof,zpages
-    - name: DD_KUBERNETES_KUBELET_HOST
-      valueFrom:
-        fieldRef:
-          fieldPath: status.hostIP
     presets:
       clusterMetrics:
         enabled: false

@@ -349,11 +349,6 @@ collectors:
       # ddflare (only used by the Agent's flare in connected mode).
       - name: DD_OTELCOLLECTOR_CONVERTER_FEATURES
         value: "infraattributes,pprof,zpages"
-      # DIFF: the tagger of infraattributes reads the pods of the node from the kubelet, and doesn't find its address
-      - name: DD_KUBERNETES_KUBELET_HOST
-        valueFrom:
-          fieldRef:
-            fieldPath: status.hostIP
 
     # Chart's daemon defaults set lower limits; raise to match defaultCRConfig.
     resources:

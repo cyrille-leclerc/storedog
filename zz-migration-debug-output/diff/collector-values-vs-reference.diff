@@ -22,19 +22,7 @@
  # Apply resourceAttributes with action: insert. The chart's default, upsert, overwrites the values that the telemetry
  # already has.
  resourceAttributesAction: insert
-@@ -345,6 +349,11 @@
-       # ddflare (only used by the Agent's flare in connected mode).
-       - name: DD_OTELCOLLECTOR_CONVERTER_FEATURES
-         value: "infraattributes,pprof,zpages"
-+      # DIFF: the tagger of infraattributes reads the pods of the node from the kubelet, and doesn't find its address
-+      - name: DD_KUBERNETES_KUBELET_HOST
-+        valueFrom:
-+          fieldRef:
-+            fieldPath: status.hostIP
- 
-     # Chart's daemon defaults set lower limits; raise to match defaultCRConfig.
-     resources:
-@@ -382,7 +391,7 @@
+@@ -382,7 +386,7 @@
        receivers:
          file_log:
            start_at: beginning
@@ -43,7 +31,7 @@
            # The operators only apply to that namespace: they do nothing without the Datadog Agent.
            # FIXME the Agent's JMXFetch lines are wrapped as {"msg": "<yyyy-MM-dd HH:mm:ss> UTC | JMX |
            # <LEVEL> | ..."} without a level field: their level would need a `regex_parser` on the
-@@ -394,7 +403,7 @@
+@@ -394,7 +398,7 @@
                max_log_size: 102400
              - type: json_parser
                id: datadog-json-parser
@@ -52,7 +40,7 @@
                parse_from: body
                parse_to: attributes.datadog_log
                severity:
-@@ -623,293 +632,7 @@
+@@ -623,293 +627,7 @@
                - cumulative_to_delta
                - delta_to_rate/cadvisor
              exporters: [datadog/exporter]
