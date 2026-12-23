@@ -1,0 +1,66 @@
+# DDOT Collector configuration for Docker Compose, from "Containers outside Kubernetes" of
+# https://github.com/DataDog/opentelemetry-examples/blob/b0256b2/guides/kubernetes/configuration/opentelemetry-kube-stack/ddot/ADAPT-EXISTING-CONFIG.md
+# The Datadog Agent keeps collecting the container logs, the container metrics and the checks
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+processors:
+  # Only for the telemetry that has no deployment.environment.name: insert keeps the SDK's value (C-11)
+  resource/global:
+    attributes:
+      - action: insert
+        key: deployment.environment.name
+        value: ${env:DD_ENV}
+  # The converter doesn't add it with DD_OTELCOLLECTOR_CONVERTER_FEATURES=pprof,zpages (C-06)
+  cumulative_to_delta: {}
+connectors:
+  datadog/connector:
+    traces:
+      compute_stats_by_span_kind: true
+      compute_top_level_by_span_kind: true
+      peer_tags_aggregation: true
+exporters:
+  datadog/exporter:
+    api:
+      key: ${env:DD_API_KEY}
+      site: ${env:DD_SITE}
+extensions:
+  datadog:
+    api:
+      key: ${env:DD_API_KEY}
+      site: ${env:DD_SITE}
+  health_check:
+    endpoint: 0.0.0.0:13133
+service:
+  extensions: [health_check, datadog]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [resource/global]
+      exporters: [datadog/connector]
+    traces/sampling:
+      receivers: [datadog/connector]
+      exporters: [datadog/exporter]
+    metrics/span_metrics:
+      receivers: [datadog/connector]
+      exporters: [datadog/exporter]
+    metrics:
+      receivers: [otlp]
+      processors: [resource/global, cumulative_to_delta]
+      exporters: [datadog/exporter]
+    logs:
+      receivers: [otlp]
+      processors: [resource/global]
+      exporters: [datadog/exporter]
+  telemetry:
+    metrics:
+      readers:
+        - periodic:
+            exporter:
+              otlp:
+                endpoint: http://localhost:4318
+                protocol: http/protobuf

@@ -176,6 +176,10 @@ Service-specific versions:
 > [!NOTE]
 > Most of the time, these service versions will remain at the same version as one another. The reason for having them defined separately is to allow for the ability to change the version of one service without having to change the version of all of the other services, something that may be common when working in a lab environment.
 
+### OpenTelemetry
+
+The `ads`, `discounts` and `frontend` services run DDOT SDKs, and send their traces and metrics to the DDOT Collector over OTLP. Their `OTEL_*` variables are in the `x-otel` section of the Docker Compose files. See [OPENTELEMETRY.md](./OPENTELEMETRY.md).
+
 ### Puppeteer user session simulation variables
 
 Puppeteer service configuration:

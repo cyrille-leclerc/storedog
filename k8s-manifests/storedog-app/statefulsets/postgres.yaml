@@ -33,6 +33,10 @@ spec:
         tags.datadoghq.com/service: store-db
         tags.datadoghq.com/version: "15.0"
       annotations:
+        # Service identity (C-03, S-11) of the logs and metrics that the DDOT Collector collects about this pod
+        resource.opentelemetry.io/service.name: store-db
+        resource.opentelemetry.io/service.version: "15.0"
+        resource.opentelemetry.io/datadog.log.source: postgresql
         ad.datadoghq.com/postgres.logs: '[{"source": "postgresql", "auto_multi_line_detection": true}]'
         ad.datadoghq.com/postgres.checks: |
           {

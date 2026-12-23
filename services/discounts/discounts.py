@@ -1,4 +1,5 @@
 from ddtrace import patch
+import opentelemetry.metrics  # noqa: F401 - ddtrace sets up its OTLP metrics on the first import of opentelemetry (OTEL-3485)
 import json_log_formatter
 from ddtrace import tracer
 import traceback

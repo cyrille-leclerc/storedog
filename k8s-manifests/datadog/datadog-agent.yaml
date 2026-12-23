@@ -4,7 +4,7 @@ metadata:
   name: datadog
 spec:
   global:
-    clusterName: storedog-k8s
+    clusterName: ${K8S_CLUSTER_NAME} # same as k8s.cluster.name of the OpenTelemetry Collectors (A-06)
     site: datadoghq.com
     kubelet:
       tlsVerify: false
@@ -18,9 +18,15 @@ spec:
     tags:
       - "env:${DD_ENV}"
   features:
-    logCollection: # Logs
-      enabled: true
-      containerCollectAll: true
+    # Collected by the DDOT Collector (k8s-manifests/opentelemetry/values.yaml), turned off here to avoid duplicates (A-01)
+    logCollection: # Logs: file_log receiver of the daemon OpenTelemetry Collector
+      enabled: false
+    kubeStateMetricsCore: # prometheus/ksm receiver of the cluster OpenTelemetry Collector
+      enabled: false
+    orchestratorExplorer: # k8s_objects receiver of the cluster OpenTelemetry Collector
+      enabled: false
+    eventCollection: # Kept: Datadog Event Management doesn't handle the events of the OpenTelemetry Collectors (OTEL-3509)
+      collectKubernetesEvents: true
     clusterChecks: # Required for integrations
       enabled: true
     # Datadog security features
@@ -46,8 +52,15 @@ spec:
       env:
         - name: DD_CLOUD_PROVIDER_METADATA
           value: "[]"
+        - name: DD_LOG_FORMAT_JSON # parsed by the daemon OpenTelemetry Collector, which tails these logs (A-05)
+          value: "true"
       containers:
         agent:
+          env:
+            - name: DD_ORCHESTRATOR_EXPLORER_KUBELET_CONFIG_CHECK_ENABLED # with orchestratorExplorer (A-01)
+              value: "false"
+            - name: DD_IGNORE_AUTOCONF # the legacy check would scrape the kube-state-metrics of the OpenTelemetry Kube Stack (A-01)
+              value: kubernetes_state
           volumeMounts:
             - name: etcd-certs # Used for etcd integration
               readOnly: true
@@ -86,3 +99,7 @@ spec:
           #       path: /var/log/kubernetes/apiserver/audit.log
           #       service: kube-apiserver-audit
           #       source: kubernetes.audit
+    clusterAgent:
+      env:
+        - name: DD_LOG_FORMAT_JSON # (A-05)
+          value: "true"

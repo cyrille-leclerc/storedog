@@ -33,6 +33,10 @@ spec:
         tags.datadoghq.com/service: redis
         tags.datadoghq.com/version: "6.2"
       annotations:
+        # Service identity (C-03, S-11) of the logs and metrics that the DDOT Collector collects about this pod
+        resource.opentelemetry.io/service.name: redis
+        resource.opentelemetry.io/service.version: "6.2"
+        resource.opentelemetry.io/datadog.log.source: redis
         ad.datadoghq.com/redis.logs: '[{"source": "redis"}]'
         ad.datadoghq.com/redis.checks: |
           {
