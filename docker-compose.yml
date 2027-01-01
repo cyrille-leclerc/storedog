@@ -19,6 +19,24 @@ services:
       - /proc/:/host/proc/:ro
       - /sys/fs/cgroup/:/host/sys/fs/cgroup:ro
       - postgres_logs:/var/log/pg_log:ro
+  # DDOT Collector: receives OTLP from the services that run a DDOT SDK (ads, discounts). See OPENTELEMETRY.md
+  ddot-collector:
+    image: datadog/ddot-collector:7.87.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    restart: always
+    networks:
+      - storedog-network
+    environment:
+      - DD_API_KEY=${DD_API_KEY}
+      - DD_SITE=${DD_SITE:-datadoghq.com}
+      - DD_ENV=${DD_ENV:-production}
+      # Same host name as dd-agent: the DDOT Collector ignores the hostname setting of the datadog exporter
+      - DD_HOSTNAME=${DD_HOSTNAME:-production-host}
+      - DD_OTELCOLLECTOR_CONVERTER_FEATURES=pprof,zpages
+    volumes:
+      - ./ddot-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    labels:
+      com.datadoghq.ad.logs: '[{"source": "agent", "service": "ddot-collector"}]'
   frontend:
     image: ghcr.io/datadog/storedog/frontend:${STOREDOG_IMAGE_VERSION:-latest}
     command: bash -c "wait-for-it backend:4000 -- ${FRONTEND_COMMAND:-npm run prod}"
@@ -102,6 +120,8 @@ services:
         condition: service_healthy
       dd-agent:
         condition: service_started
+      ddot-collector:
+        condition: service_started
     environment:
       - DD_AGENT_HOST=dd-agent
       - DD_ENV=${DD_ENV:-production}
@@ -111,6 +131,26 @@ services:
       - DD_PROFILING_ENABLED=true
       - DD_PROFILING_TIMELINE_ENABLED=true
       - DD_PROFILING_ALLOCATION_ENABLED=true
+      # OpenTelemetry: the DDOT SDK sends OTLP to the DDOT Collector (see OPENTELEMETRY.md)
+      - OTEL_SERVICE_NAME=store-discounts
+      - OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=${DD_ENV:-production},service.version=${DD_VERSION_DISCOUNTS:-1.0.0}
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://ddot-collector:4318
+      - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+      - OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta
+      - OTEL_TRACES_EXPORTER=otlp
+      - OTEL_METRICS_EXPORTER=otlp
+      - OTEL_LOGS_EXPORTER=otlp
+      - OTEL_PROPAGATORS=tracecontext,baggage
+      - OTEL_SEMCONV_STABILITY_OPT_IN=http,database,rpc,messaging
+      # DDOT SDK activation. Set all of them, or none to go back to the Datadog SDK
+      - DD_TRACE_OTEL_ENABLED=true
+      - DD_METRICS_OTEL_ENABLED=true
+      - DD_LOGS_OTEL_ENABLED=false # dd-agent tails the standard output: true would send each line twice
+      - DD_TRACE_OTEL_SEMANTICS_ENABLED=true
+      - DD_LOGS_INJECTION=true
+      - OTEL_TRACES_SPAN_METRICS_ENABLED=false # the DDOT Collector computes the APM RED metrics
+      # Workaround: without it, ddtrace still sends trace.flask.request.* metrics to dd-agent
+      - DD_TRACE_STATS_COMPUTATION_ENABLED=false
     networks:
       - storedog-network
     labels:
@@ -121,6 +161,8 @@ services:
       postgres:
         condition: service_healthy
       dd-agent:
+        condition: service_started
+      ddot-collector:
         condition: service_started
     environment:
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
@@ -133,6 +175,24 @@ services:
       - DD_PROFILING_ENABLED=true
       - DD_PROFILING_TIMELINE_ENABLED=true
       - DD_PROFILING_ALLOCATION_ENABLED=true
+      # OpenTelemetry: the DDOT SDK sends OTLP to the DDOT Collector (see OPENTELEMETRY.md)
+      - OTEL_SERVICE_NAME=store-ads
+      - OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=${DD_ENV:-production},service.version=${DD_VERSION_ADS:-1.0.0}
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://ddot-collector:4318
+      - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+      - OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta
+      - OTEL_TRACES_EXPORTER=otlp
+      - OTEL_METRICS_EXPORTER=otlp
+      - OTEL_LOGS_EXPORTER=otlp
+      - OTEL_PROPAGATORS=tracecontext,baggage
+      - OTEL_SEMCONV_STABILITY_OPT_IN=http,database,rpc,messaging
+      # DDOT SDK activation. Set all of them, or none to go back to the Datadog SDK
+      - DD_TRACE_OTEL_ENABLED=true
+      - DD_METRICS_OTEL_ENABLED=true
+      - DD_LOGS_OTEL_ENABLED=true # OpenTelemetry Logs API only: dd-agent still tails the Logback output
+      - DD_TRACE_OTEL_SEMANTICS_ENABLED=true
+      - DD_LOGS_INJECTION=true
+      - OTEL_TRACES_SPAN_METRICS_ENABLED=false # the DDOT Collector computes the APM RED metrics
     networks:
       - storedog-network
     labels:

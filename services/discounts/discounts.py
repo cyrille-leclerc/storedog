@@ -1,3 +1,5 @@
+# Workaround: ddtrace sets up its OTLP metrics on the first import of opentelemetry
+import opentelemetry.metrics  # noqa: F401
 from ddtrace import patch
 import json_log_formatter
 from ddtrace import tracer
