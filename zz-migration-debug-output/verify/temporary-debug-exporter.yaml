@@ -1,0 +1,11 @@
+extensions:
+  datadog: {api: {key: "00000000000000000000000000000000"}}
+exporters:
+  datadog/exporter: {api: {key: "00000000000000000000000000000000"}}
+  debug: {verbosity: detailed}
+service:
+  pipelines:
+    traces/sampling: {exporters: [datadog/exporter, debug]}
+    metrics/span_metrics: {exporters: [datadog/exporter, debug]}
+    metrics: {exporters: [datadog/exporter, debug]}
+    logs: {exporters: [datadog/exporter, debug]}

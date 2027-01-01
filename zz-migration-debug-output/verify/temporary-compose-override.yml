@@ -1,0 +1,26 @@
+# test only: local images, no host ports, debug exporter config
+services:
+  ads:
+    image: skilltest-a-ads
+    build: {context: <work folder>/storedog/services/ads/java}
+  discounts:
+    image: skilltest-a-discounts
+    build: {context: <work folder>/storedog/services/discounts}
+  postgres:
+    image: skilltest-a-postgres
+    build: {context: <work folder>/storedog/services/postgres}
+  ddot-collector:
+    command: ["--config=/etc/otelcol/config.yaml", "--config=/etc/otelcol/debug.yaml"]
+    image: skilltest-a-ddot
+    build:
+      context: <work folder>/a-tmp
+      additional_contexts: {cfg: <work folder>/storedog/ddot-collector}
+      dockerfile_inline: |
+        FROM datadog/ddot-collector:7.87.0
+        COPY --from=cfg config.yaml /etc/otelcol/config.yaml
+        COPY debug.yaml /etc/otelcol/debug.yaml
+    volumes: !override []
+  dd-agent:
+    environment:
+      - DD_CONTAINER_EXCLUDE=name:.*
+      - DD_CONTAINER_INCLUDE=name:skilltest-a.*
